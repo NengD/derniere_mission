@@ -22,8 +22,8 @@ pièce selon sa boîte englobante (repère d'origine : canon vers -X, droite +Y,
 
 Marques retirées dans les textures (couleur, relief, rugosité/métal) : textes de la glissière (nom du fabricant,
 modèle), numéro « BER… / Type … », marque de l'organe de visée, logos des plaquettes (clonage du quadrillage
-voisin, décalage cherché automatiquement). Textures réduites en 2K ; rugosité relevée (le modèle d'origine,
-très lisse, paraissait clair et brillant dans les couloirs du jeu). La lampe et sa vitre sont retirées.
+voisin, décalage cherché automatiquement). Textures réduites en 2K ; rugosité relevée, métal réduit et albédo assombri (le modèle d'origine,
+très lisse, paraissait gris clair / chromé sous les lampes du jeu). La lampe et sa vitre sont retirées.
 Les fichiers téléchargés sont des données : rien de ce qu'ils contiennent n'est exécuté.
 """
 import bpy
@@ -47,9 +47,10 @@ PIVOT_CHIEN = Vector((0.757, 0.0, 1.094))
 PIVOT_DETENTE = Vector((0.046, 0.0, 1.007))
 BOUCHE_SRC = Vector((-1.20, 0.0, 1.324))
 EJECTION_SRC = Vector((0.04, 0.09, 1.37))
-RUGOSITE = (0.30, 0.70)                  # rugosité finale = a + b × rugosité d'origine
-ASSOMBRIR = 0.80                         # couleur de base × ce facteur
-METAL_FINITION = 1.0                     # facteur de « métal » des zones sombres (1 = carte d'origine)
+RUGOSITE = (0.58, 0.38)                  # rugosité finale = a + b × rugosité d'origine (finition mate, sans reflet chromé)
+ASSOMBRIR = 0.55                         # couleur de base × ce facteur (zones peintes, noir mat)
+ASSOMBRIR_USURE = 0.80                   # arêtes usées (plus claires dans la carte d'origine) : un peu moins assombries
+METAL_FINITION = 0.55                    # facteur de « métal » des zones sombres (arêtes usées : carte d'origine)
 
 
 def log(*a):
@@ -71,9 +72,11 @@ def classe(mn, mx, nf):
         return "chien"
     if mn.x >= -0.05 and mx.x <= 0.18 and mn.z >= 0.69 and mx.z <= 1.04 and ay <= 0.047:
         return "detente"
-    if (ay <= 0.105 and mn.x >= 0.29 and mx.x <= 0.89 and mx.z <= 1.27 and mn.z >= 0.06 and nf >= 20
-            and not (mx.x <= 0.48 and L.x < 0.12)):
-        return "chargeur"
+    if (ay <= 0.105 and mn.x >= 0.29 and mx.x <= 0.89 and mx.z <= 1.27 and mn.z >= 0.06 and nf >= 14
+            and not (mx.x <= 0.48 and L.x < 0.12 and mx.z < 0.6)):   # (rainures avant de la poignée)
+        return "chargeur"            # corps, ressort, cartouches (pointes et culots compris)
+    if ay <= 0.0985 and mn.x >= 0.25 and mx.x <= 0.89 and mn.z >= 0.06 and mx.z <= 1.27 and nf >= 90:
+        return "chargeur"            # haut des parois et lèvres du chargeur (avancent au-delà de x = 0,29)
     if ay <= 0.13 and mx.z <= 0.2 and mn.z < 0.076 and 0.45 <= mn.x < 0.885:
         return "chargeur"            # semelle
     if ay < 0.08 and mn.z > 1.17 and 1.25 < (mn.z + mx.z) / 2 < 1.40:
@@ -268,7 +271,10 @@ def textures():
     cloner_logo(maps, rel, 1674, 1585, 108)
     log("réduction en 2K")
     coul2 = reduire(coul)
-    coul2[..., :3] *= ASSOMBRIR
+    lum = (coul[..., 0] * 0.3 + coul[..., 1] * 0.59 + coul[..., 2] * 0.11)
+    lum = reduire(lum[..., None])[..., 0]
+    usure = np.clip((lum - 0.30) / 0.25, 0, 1)
+    coul2[..., :3] *= (ASSOMBRIR + (ASSOMBRIR_USURE - ASSOMBRIR) * usure)[..., None]
     rel2 = reduire(rel)
     n = rel2[..., :3] * 2.0 - 1.0
     n /= np.maximum(np.linalg.norm(n, axis=2, keepdims=True), 1e-6)
@@ -276,11 +282,8 @@ def textures():
     mr2 = reduire(mr)
     orm = np.ones_like(mr2)
     orm[..., 1] = np.clip(RUGOSITE[0] + RUGOSITE[1] * mr2[..., 1], 0, 1)
-    # métal : on garde la carte d'origine (METAL_FINITION = 1). Essai fait : une finition presque diélectrique
-    # paraît gris clair dans les couloirs (exposition automatique très haute) ; un métal sombre rugueux reste noir.
-    lum = (coul[..., 0] * 0.3 + coul[..., 1] * 0.59 + coul[..., 2] * 0.11)
-    lum = reduire(lum[..., None])[..., 0]
-    usure = np.clip((lum - 0.30) / 0.25, 0, 1)
+    # métal réduit de moitié sur les zones peintes (sinon gris clair / chromé sous les lampes) ; albédo assombri
+    # en même temps (une finition diélectrique claire paraissait grise : il faut les deux).
     orm[..., 2] = mr2[..., 2] * (METAL_FINITION + (1 - METAL_FINITION) * usure)
     return ecrire(coul2, "couleur", False), ecrire(rel2, "relief", True), ecrire(orm, "orm", True)
 

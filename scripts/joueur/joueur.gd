@@ -207,6 +207,7 @@ func _construire() -> void:
 	pistolet = (load("res://assets/weapons/pistolet.glb") as PackedScene).instantiate()
 	porte_arme.add_child(pistolet)
 	pistolet.scale = Vector3.ONE * ECHELLE_ARME
+	_matifier_arme(pistolet)
 	glissiere = pistolet.find_child("glissiere", true, false)
 	chargeur_arme = pistolet.find_child("chargeur", true, false)
 	if glissiere:
@@ -248,6 +249,26 @@ func _construire() -> void:
 	_resp.bus = "Voix"
 	_resp.volume_db = -60.0
 	add_child(_resp)
+
+
+## Finition noir mat de l'arme vue de près : sous les lampes (exposition de la caméra très haute), le reflet
+## spéculaire large d'un métal même rugueux faisait paraître l'arme gris clair / chromée.
+func _matifier_arme(n: Node) -> void:
+	var faits := {}
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		for i in m.mesh.get_surface_count():
+			var mat := m.get_active_material(i) as BaseMaterial3D
+			if mat == null:
+				continue
+			if not faits.has(mat):
+				var d := mat.duplicate() as BaseMaterial3D
+				d.albedo_color = Color(0.62, 0.62, 0.62)
+				d.metallic = 0.55
+				d.metallic_specular = 0.22
+				d.roughness = 1.0
+				faits[mat] = d
+			m.set_surface_override_material(i, faits[mat])
 
 
 func _calque_vue(n: Node) -> void:
@@ -388,7 +409,7 @@ func _construire_effets_arme() -> void:
 	lumiere_tir.light_energy = 0.0
 	lumiere_tir.light_volumetric_fog_energy = 0.4
 	lumiere_tir.shadow_enabled = true
-	lumiere_tir.position = Vector3(0, 0, -0.05)
+	lumiere_tir.position = Vector3(0, 0, -0.45)   # 45 cm devant la bouche : éclaire la pièce sans blanchir la glissière
 	lumiere_tir.visible = false
 	bouche.add_child(lumiere_tir)
 	# flamme de bouche : petite fleur de gaz chauds (pas d'étoile), additive, variante tirée au hasard

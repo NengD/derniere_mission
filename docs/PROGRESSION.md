@@ -3,7 +3,7 @@
 Mémoire de travail du projet : à relire après chaque compactage, à mettre à jour à chaque tâche terminée.
 
 ## Tâche en cours
-Phase 1 — chantier « réalisme » (issue #4) FAIT et validé (« très bien », 29/11/2026). Pistolet M9A1 intégré. **En cours : dernière petite passe sur le pistolet** (matériau noir mat sous les lampes au lieu de gris/chromé, glissière trop claire au tir, chargeur mal découpé au sol) — une seule capture de contrôle, pas de planche ni de vidéo. **PUIS S'ARRÊTER : limite hebdomadaire du propriétaire presque atteinte ; reprise de l'IA des gardes et du niveau 1 après dimanche 29/11/2026 20 h.**
+Phase 1 — chantier « réalisme » (issue #4) FAIT et validé (29/11/2026). Pistolet M9A1 intégré et retouché (noir mat : `_matifier_arme()` dans `joueur.gd` + matériau du script ; lumière de bouche à 45 cm devant le canon ; chargeur redécoupé dans `classe()` de `build_pistol_m9.py`). **EN PAUSE jusqu'après dimanche 29/11/2026 20 h (limite hebdomadaire du propriétaire).** À vérifier à la reprise (non contrôlé à l'image) : glissière au tir, chargeur tombé au sol (et absence de trou dans la poignée chargeur retiré). **Prochaine tâche : IA des gardes (arbre de comportement `BT`, sur `CorpsGarde`), puis niveau 1.**
 
 ## Fait
 - Phase 0 validée (tag `v0.0-phase0`) : direction artistique A (photoréaliste sombre), conception (`docs/CONCEPTION.md`), ressources (`docs/phase0/RESSOURCES.md`).
