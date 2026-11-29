@@ -3,7 +3,7 @@
 Mémoire de travail du projet : à relire après chaque compactage, à mettre à jour à chaque tâche terminée.
 
 ## Tâche en cours
-Phase 1 — IA des gardes et niveau 1 faits (29/11/2026), montrés au propriétaire, avis attendu. Ensuite : à-coups de l'IA, précision des gardes, mise à l'échelle de l'interface, exports + Release phase 1.
+Phase 1 — corrections après l'avis du 29/11 (3 ouvriers en parallèle) : A) IA : précision, garde au sol, cri d'alerte, à-coups des tirs/alertes (`scripts/ia/`, `scripts/ennemis/`, `assets/sons/`) ; B) interface et rendu : sous-titres, chargement, ampoule face caméra, autres à-coups (`camera_pieton.gd`, `project.godot`, `scripts/rendu/`, `scripts/niveau/niveau_base.gd`, `scripts/menus/`) ; C) décor du niveau 1 + brume zone de tri (`scripts/niveau/niveau_1.gd`, `assets/decor/`), captures « avant » dans `captures/avant_decor/`. Puis planche avant/après + UNE vidéo, puis exports + Release phase 1.
 
 ## Fait
 - Phase 0 validée (tag `v0.0-phase0`) : direction artistique A (photoréaliste sombre), conception (`docs/CONCEPTION.md`), ressources (`docs/phase0/RESSOURCES.md`).
@@ -49,6 +49,8 @@ Phase 1 — IA des gardes et niveau 1 faits (29/11/2026), montrés au propriéta
 - 26/11/2026 : armes = modèles réalistes Sketchfab (règles dans CLAUDE.md, section « Armes ») ; jeton dans `.secrets/sketchfab_token` (ignoré). Pistolet : comparaison avant/après d'abord ; fusil à pompe et fusil d'assaut en Phase 2, avec 2-3 choix par arme à montrer avant intégration.
 
 - 29/11/2026 : « Très bien ». Décisions : GARDER la caméra de poitrine ; GARDER l'inscription « RESTRICTED LAW ENFORCEMENT » sur le pistolet (le cartel utilise des armes volées à la police — idée à réutiliser dans l'histoire). Corriger : pistolet gris clair/chromé sous les lampes → noir mat (rugosité, reflets), glissière trop claire au tir, chargeur mal découpé au sol. Contrôle : une seule capture. Économiser l'utilisation.
+
+- 29/11/2026, avis sur le niveau 1 et l'IA : corriger tous les défauts. Garde au sol qui tire = VOULU (cahier des charges), mais crédible : posture de tir allongé ou assis, moins précis, plus lent. Précision des gardes selon distance, mouvement du joueur, lumière, stress, blessure ; premières balles souvent à côté. Cri d'alerte : voix CC0 en espagnol (Freesound CC0, OpenGameArt), sinon cris sans paroles. Sous-titres à l'échelle de l'écran et qui disparaissent après leur durée de lecture (« Deux hommes dans le hangar » restait tout le niveau). Corriger à-coups, chargement de 17 s, ampoule face caméra ; brume nettement réduite dans la zone de tri. Puis passe de décor du niveau 1 au niveau du couloir (aéroport de fret de nuit) : vrais objets à la place des blocs lisses (conteneurs maritimes et aériens, palettes, sacs de fret, chariots élévateurs, transpalettes, rayonnages, cartons étiquetés, sangles, barrières, panneaux et marquages au sol en espagnol, bureaux de douane encombrés), modèles CC0/CC-BY (Poly Haven, ambientCG, Sketchfab avec jeton), pas de grands espaces vides. Planche avant/après + une seule vidéo. Ensuite seulement exports Windows/Linux et Release phase 1.
 
 ## Prochaines étapes (phase 1)
 1. Joueur : déplacements, caméra-piéton, pistolet à la 1re personne, santé, sons.
