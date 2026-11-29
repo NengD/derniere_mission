@@ -77,7 +77,7 @@ func _ready() -> void:
 		for g in gardes:
 			g.touche.connect(func(gg: CorpsGarde, zone: int, deg: float, rea: int) -> void:
 				print("TOUCHE %s zone %d dégâts %.0f réaction %d à %.2f s" % [gg.name, zone, deg, rea, t]))
-	if mode == "photo" and (vue == "plan" or vue == "mains" or (vue == "recharge" and sortie.contains("plan"))):
+	if mode == "photo" and (vue == "plan" or vue == "mains" or vue == "chargeur_sol" or vue == "poignee_vide" or (vue == "recharge" and sortie.contains("plan"))):
 		_cam_ext = Camera3D.new()
 		_cam_ext.fov = 50 if vue == "plan" else 35
 		_cam_ext.near = 0.02
@@ -792,7 +792,48 @@ func _photo() -> void:
 			_viser_vers(_torse(0), 4.0)
 			if t >= 1.4 and _une_fois("tir"):
 				j.auto_appui["tirer"] = true
-			fin = 1.4
+				# capture de l'image où le flash est au plus fort (vérifié juste avant le rendu)
+				RenderingServer.frame_pre_draw.connect(func() -> void:
+					if j.lumiere_tir.visible and j.lumiere_tir.light_energy > 1.0 and _une_fois("capture"):
+						_capturer())
+			fin = 99.0
+		"chargeur_sol", "poignee_vide":
+			# chargeur éjecté à vide : poignée vide juste après la chute, puis chargeur posé au sol
+			_regarder(0.0, -10.0, 4.0)
+			if t >= 0.5 and _une_fois("r"):
+				j.arme.chambre = false
+				j.arme.chargeur = 0
+				j.auto_appui["recharger"] = true
+			fin = 0.86 if vue == "poignee_vide" else 2.2
+			if t >= 0.8:
+				if not _faits.has("lampe_ctrl"):
+					_faits["lampe_ctrl"] = true
+					var l := OmniLight3D.new()
+					l.name = "LampeControle"
+					l.omni_range = 1.5
+					l.light_energy = 1.2
+					add_child(l)
+				var lampe: OmniLight3D = get_node("LampeControle")
+				if vue == "poignee_vide":
+					j.corps.visible = false   # mains et bras masqués : poignée vue en entier
+					var p := j.pistolet.global_transform
+					var b := p.basis.orthonormalized()
+					var cible := p.origin - b.y * 0.02
+					var dessous := sortie.contains("dessous")
+					var off := (b * Vector3(0.15, -1.0, 0.25)) if dessous else (b * Vector3(1.0, -0.15, 0.1))
+					_cam_ext.global_position = cible + off.normalized() * 0.3
+					_cam_ext.look_at(cible, b.z if dessous else b.y)
+					lampe.global_position = _cam_ext.global_position + Vector3(0, 0.1, 0)
+				elif not j._douilles.is_empty():
+					var c: Node3D = j._douilles[j._douilles.size() - 1]
+					var cible := c.global_position
+					# face latérale du chargeur (axe X local), un peu en hauteur
+					var cote := c.global_basis.x.normalized()
+					if cote.y < 0.0:
+						cote = -cote
+					_cam_ext.global_position = cible + (cote + Vector3.UP * 0.5).normalized() * 0.2
+					_cam_ext.look_at(cible)
+					lampe.global_position = cible + Vector3(0.1, 0.4, 0.2)
 		"pieds":
 			_regarder(10.0, -65.0, 6.0)
 		"lampe":

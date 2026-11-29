@@ -72,6 +72,9 @@ def classe(mn, mx, nf):
         return "chien"
     if mn.x >= -0.05 and mx.x <= 0.18 and mn.z >= 0.69 and mx.z <= 1.04 and ay <= 0.047:
         return "detente"
+    if mn.x < 0.29 and mx.z > 1.1 and L.z > 0.9 and ay <= 0.1:
+        return "carcasse+chargeur"   # paroi du puits (128 faces) : garnit la poignée vide ET ferme le flanc
+                                     # du chargeur (sinon fenêtre en biseau sur les cartouches au sol)
     if (ay <= 0.105 and mn.x >= 0.29 and mx.x <= 0.89 and mx.z <= 1.27 and mn.z >= 0.06 and nf >= 14
             and not (mx.x <= 0.48 and L.x < 0.12 and mx.z < 0.6)):   # (rainures avant de la poignée)
         return "chargeur"            # corps, ressort, cartouches (pointes et culots compris)
@@ -125,7 +128,8 @@ def decouper(ob):
         cl[r] = classe(mn, mx, nf[r])
     faces = collections.defaultdict(list)
     for f in bm.faces:
-        faces[cl[racine(f.verts[0].index)]].append(f.index)
+        for nom in cl[racine(f.verts[0].index)].split("+"):
+            faces[nom].append(f.index)
     bm.free()
     return faces
 
