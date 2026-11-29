@@ -3,7 +3,7 @@
 Mémoire de travail du projet : à relire après chaque compactage, à mettre à jour à chaque tâche terminée.
 
 ## Tâche en cours
-Phase 1 — chantier « réalisme » (issue #4) FAIT et validé (29/11/2026). Pistolet M9A1 intégré et retouché (noir mat : `_matifier_arme()` dans `joueur.gd` + matériau du script ; lumière de bouche à 45 cm devant le canon ; chargeur redécoupé dans `classe()` de `build_pistol_m9.py`). **EN PAUSE jusqu'après dimanche 29/11/2026 20 h (limite hebdomadaire du propriétaire).** À vérifier à la reprise (non contrôlé à l'image) : glissière au tir, chargeur tombé au sol (et absence de trou dans la poignée chargeur retiré). **Prochaine tâche : IA des gardes (arbre de comportement `BT`, sur `CorpsGarde`), puis niveau 1.**
+Phase 1 — reprise le 30/11/2026. En cours (3 sous-agents en parallèle) : a) vérification pistolet (glissière au tir, chargeur au sol, poignée vide) → une planche ; b) **IA des gardes** (`scripts/ia/ia_garde.gd`, arbre `BT` sur `CorpsGarde`) ; c) **niveau 1** (`scenes/niveaux/niveau_1.tscn`, aéroport de fret). Interface convenue : le niveau place des Marker3D du groupe `spawn_garde` (métas `variante`, `patrouille` = Array de Vector3, `animation`) et instancie `CorpsGarde` + `IaGarde` (`ia.patrouille`) si `res://scripts/ia/ia_garde.gd` existe. Issue #5 « Passe de finition visuelle » créée (manche de Marc gris clair et lisse + défauts connus). Réalisme (#4) validé le 29/11.
 
 ## Fait
 - Phase 0 validée (tag `v0.0-phase0`) : direction artistique A (photoréaliste sombre), conception (`docs/CONCEPTION.md`), ressources (`docs/phase0/RESSOURCES.md`).
