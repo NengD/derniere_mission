@@ -12,6 +12,9 @@ var niveau_actuel := 1
 var score := Score.new()
 ## état du joueur et du niveau au dernier point de contrôle (rechargé à la mort)
 var point_controle: Dictionary = {}
+## vrai pendant les captures, le parcours automatique et les tests : rien n'est écrit sur le disque
+## (la sauvegarde du joueur n'est jamais écrasée)
+var sans_disque := false
 
 
 func _ready() -> void:
@@ -32,6 +35,8 @@ func info_niveau(n: int) -> Dictionary:
 
 
 func sauver() -> void:
+	if sans_disque:
+		return
 	Sauvegarde.ecrire(FICHIER, donnees)
 
 

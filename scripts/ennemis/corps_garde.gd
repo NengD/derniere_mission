@@ -85,8 +85,8 @@ func _ready() -> void:
 	squelette = modele.find_children("*", "Skeleton3D", true, false)[0]
 	anim = modele.find_children("*", "AnimationPlayer", true, false)[0]
 	anim.playback_default_blend_time = 0.2
-	for n in ["Pistol_Idle", "Pistol_Aim_Neutral", "Walk", "Idle", "Jog_Fwd", "Crouch_Idle"]:
-		if anim.has_animation(n):
+	for n in anim.get_animation_list():   # boucles (« _Loop » retiré par l'import)
+		if n.begins_with("Cmu_") or n.ends_with("_Vivante") or n in ["Pistol_Idle", "Pistol_Aim_Neutral", "Walk", "Idle", "Jog_Fwd", "Crouch_Idle", "Crouch_Fwd", "Visee_Marche", "Sprint"]:
 			anim.get_animation(n).loop_mode = Animation.LOOP_LINEAR
 	# ragdoll et hitboxes construits en pose de repos (limites des articulations comptées depuis le repos)
 	squelette.reset_bone_poses()
@@ -130,11 +130,11 @@ func _armer() -> void:
 	pistolet.transform = main.affine_inverse() * cible
 
 
-func jouer(nom: String, fondu := 0.25) -> void:
+func jouer(nom: String, fondu := 0.25, vitesse_anim := 1.0) -> void:
 	if anim == null or not anim.has_animation(nom):
 		return
 	_anim_courante = nom
-	anim.play(nom, fondu)
+	anim.play(nom, fondu, vitesse_anim)
 	if anim.get_animation(nom).loop_mode != Animation.LOOP_NONE:
 		anim.seek(_rng.randf() * anim.get_animation(nom).length, false)
 
@@ -146,6 +146,77 @@ func marcher(vitesse: Vector3) -> void:
 	if vitesse_marche.length() > 0.05:
 		look_at(global_position - vitesse_marche, Vector3.UP)   # le modèle regarde +Z
 		jouer("Jog_Fwd" if vitesse_marche.length() > 2.5 else "Walk", 0.3)
+
+
+# ---------------------------------------------------------------- pilotage par l'IA (IaGarde)
+
+## Déplacement piloté : vitesse au sol, animation (changée seulement si elle diffère), sans tourner
+## le corps (l'IA l'oriente avec tourner_vers : on peut viser en marchant).
+func piloter(vitesse: Vector3, nom_anim: String, vitesse_anim := 1.0) -> void:
+	if not vivant or a_terre:
+		return
+	vitesse_marche = Vector3(vitesse.x, 0.0, vitesse.z)
+	if nom_anim != "" and nom_anim != _anim_courante:
+		jouer(nom_anim, 0.3, vitesse_anim)
+
+
+## Glisse au sol (blessé à la jambe qui rampe vers un couvert) : le corps reste dans sa pose de chute.
+func ramper(vitesse: Vector3) -> void:
+	if not vivant or not a_terre:
+		return
+	vitesse_marche = Vector3(vitesse.x, 0.0, vitesse.z)
+
+
+## Tourne le corps (axe vertical) vers un point, au plus `deg_s` degrés par seconde.
+func tourner_vers(point: Vector3, delta: float, deg_s := 300.0) -> bool:
+	if not vivant:
+		return false
+	var d := point - global_position
+	if Vector2(d.x, d.z).length() < 0.05:
+		return true
+	var cible := atan2(d.x, d.z)   # le modèle regarde +Z
+	var ecart := wrapf(cible - rotation.y, -PI, PI)
+	var pas := deg_to_rad(deg_s) * delta
+	rotation.y += clamp(ecart, -pas, pas)
+	return abs(ecart) < deg_to_rad(8.0)
+
+
+## Sens du regard du garde (horizontal, monde).
+func avant() -> Vector3:
+	return global_basis.z.normalized()
+
+
+## Position des yeux (os de la tête si disponible).
+func yeux() -> Vector3:
+	if a_terre:
+		return global_position + Vector3.UP * 0.85   # assis au sol, buste relevé
+	if squelette != null:
+		var i := squelette.find_bone("Head")
+		if i >= 0:
+			return (squelette.global_transform * squelette.get_bone_global_pose(i)).origin + Vector3.UP * 0.05
+	return global_position + Vector3.UP * (0.9 if a_terre else 1.62)
+
+
+## Bouche du canon du pistolet tenu (monde) ; à défaut, devant la poitrine.
+func bouche_canon() -> Transform3D:
+	if pistolet != null and is_instance_valid(pistolet) and pistolet.is_inside_tree():
+		var t := pistolet.global_transform
+		return Transform3D(t.basis.orthonormalized(), t * Vector3(0.0, 0.058, -0.19))
+	return Transform3D(global_basis, global_position + Vector3.UP * 1.35 + avant() * 0.5)
+
+
+## Hitboxes du garde (pour que ses propres tirs les ignorent).
+func rids_hitboxes() -> Array[RID]:
+	var r: Array[RID] = [get_rid()]
+	for h in _hitboxes:
+		r.append((h["zone"] as Area3D).get_rid())
+	return r
+
+
+## Le garde tire : petit recul de la main droite (secousse de l'avant-bras vers le haut).
+func recul_tir() -> void:
+	if blessure != null and vivant:
+		blessure.secouer("hand_r", Vector3.UP + avant() * 0.3, 9.0)
 
 
 func arreter() -> void:

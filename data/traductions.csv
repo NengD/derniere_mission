@@ -9,3 +9,124 @@ AIDE_TROUSSE,Prendre la trousse de soin
 TEST_AIDE,"Salle de test : clic pour capturer la souris, Échap pour la libérer"
 AIDE_CHARGEUR_GARDE,Ramasser le chargeur (%d cartouches)
 ARME_PISTOLET,pistolet 9 mm
+IA_CALME,calme
+IA_SUSPICION,suspicion
+IA_ALERTE,alerte
+IA_COMBAT,combat
+IA_RECHERCHE,recherche
+IA_RETOUR,retour au calme
+IA_A_TERRE,à terre
+IA_MORT,mort
+AIDE_LIBERER,Libérer l'otage
+AIDE_DOCUMENT,Prendre le document
+AIDE_TELEPHONE,Prendre le téléphone
+AIDE_VOITURE,Monter dans la voiture
+TOUCHE_SOURIS,Souris %d
+RADIO_FAUCON,FAUCON : « %s »
+RADIO_N1_01,"Marc, ici Faucon. Je te reçois, l'image est bonne. Bienvenue à Puerto Ceniza. Garde la caméra bien droite : j'ai besoin de tout voir."
+RADIO_N1_02,"Deux hommes dans le hangar, peut-être plus. Reste bas, %s pour t'accroupir, et colle-toi aux caisses. La sortie est au nord-est, sous le projecteur."
+RADIO_N1_03,"Couloir technique. Avant chaque angle, penche-toi : %s à gauche, %s à droite. Tu vois sans être vu."
+RADIO_N1_04,"Les bureaux de la douane. Ici, ils ont acheté tout le monde, jusqu'aux tampons. On m'a parlé d'un type enfermé dans un bureau, à gauche. À toi de voir."
+RADIO_N1_05,"Bon. Il connaît le chemin, laisse-le filer. On a déjà perdu assez de temps."
+RADIO_N1_06,"Zone de tri. Compte tes balles : %s pour recharger, le chargeur entamé, tu le gardes. Ceux des gardes, tu les ramasses avec %s."
+RADIO_N1_07,"“Matériel agricole”… Laisse ces papiers, Marc. Ce qui compte, c'est Léa."
+RADIO_N1_08,"Parking P3, juste derrière. Une berline grise, les clés sur la roue avant gauche. Je l'ai garée moi-même."
+RADIO_N1_09,Monte. Et ne t'en fais pas : je ne te lâche pas. Je vois tout ce que tu vois.
+RADIO_N1_10,"Le club… Bien. On en reparlera. Pour l'instant, la sortie."
+DOC1_TITRE,Bordereau de fret n° 4471-C
+DOC1_TEXTE,"AEROPUERTO DE CARGA — PUERTO CENIZA
+Bordereau d'expédition — vol cargo PC-0312
+
+Expéditeur : Agro-Exportaciones del Pacífico (transit : Marseille-Fos)
+Destinataire : dépôt 9, quai nord
+Contenu déclaré : matériel agricole (pièces de tracteurs), 14 caisses
+Poids : 2 380 kg
+
+Note manuscrite : « Ne pas ouvrir. Inspection déjà faite. »
+Visa des douanes : tampon, signature illisible.
+
+Signé : C°C"
+DOC2_TITRE,Téléphone d'un garde — messages
+DOC2_TEXTE,"[02:51] Chino : t'es où ? le chef veut tout le monde au tri à 4 h
+[02:53] Moi : au hangar. rien à signaler
+[02:58] Chino : la fille de l'ONG est chez Nando ?
+[03:02] Moi : Non, elle est partie au club. ils l'ont emmenée hier soir
+[03:05] Chino : efface ça. le Francés lit tout"
+DOC_FERMER,[F] / [Échap] fermer   ·   [Tab] relire les documents
+DOC_AUCUN,Aucun document trouvé pour l'instant.
+DOC_TROUVE,Document trouvé (%d / %d)
+OTAGE_LIBERE,Otage libéré (%d / %d)
+PC_ATTEINT,Point de contrôle
+MORT_TITRE,Tu es mort.
+MORT_TEXTE,La caméra a continué de filmer.
+ECHEC_TITRE,Mission échouée.
+ECHEC_OTAGE,Tu as tué un otage. Les civils ne sont pas des cibles.
+FIN_TITRE,FIN DE L'ENREGISTREMENT — CAM 07
+NIV1_TITRE,Arrivée
+NIV1_INTRO_1,14 MARS 2027 — 03 H 14
+NIV1_INTRO_2,Aéroport de fret de Puerto Ceniza.
+NIV1_INTRO_3,Cinq jours que Léa a disparu.
+NIV1_INTRO_4,La police locale ne cherche pas.
+NIV1_INTRO_5,"Moi, si."
+SCORE_PRECISION,Précision
+SCORE_TUES,Ennemis tués
+SCORE_TEMPS,Temps
+SCORE_OTAGES,Otages libérés
+SCORE_DOCUMENTS,Documents trouvés
+SCORE_MORTS,Morts
+SCORE_POINTS,Points
+SCORE_NOTE,Note : %s
+JEU_TITRE,DERNIÈRE MISSION
+JEU_SOUS_TITRE,"Puerto Ceniza, République de Calimar"
+JEU_AVERTISSEMENT,"Contenu très violent, réservé aux adultes (18+). Pays, ville, cartel et personnages sont fictifs."
+CHARGEMENT,Chargement…
+MENU_NOUVELLE,Nouvelle partie
+MENU_CONTINUER,Continuer
+MENU_OPTIONS,Options
+MENU_QUITTER,Quitter
+MENU_RETOUR,Retour
+MENU_PAUSE,Pause
+MENU_REPRENDRE,Reprendre
+MENU_DOCUMENTS,Documents
+MENU_DERNIER_POINT,Reprendre au point de contrôle
+MENU_PRINCIPAL,Menu principal
+OPT_ONGLET_JEU,Jeu et image
+OPT_ONGLET_SON,Son
+OPT_ONGLET_TOUCHES,Touches
+OPT_SENSIBILITE,Sensibilité de la souris
+OPT_FOV,Champ de vision
+OPT_EFFET,Intensité de l'effet caméra-piéton
+OPT_MAL,Mal des transports (sans déformation ni saccades)
+OPT_VIOLENCE,Violence
+OPT_VIOLENCE_0,Sans sang
+OPT_VIOLENCE_1,Réduite
+OPT_VIOLENCE_2,Maximum
+OPT_QUALITE,Qualité graphique
+OPT_QUALITE_0,Bas
+OPT_QUALITE_1,Moyen
+OPT_QUALITE_2,Élevé
+OPT_MUNITIONS,Afficher les munitions
+OPT_POINT,Afficher un point de visée
+OPT_VOL_EFFETS,Effets
+OPT_VOL_AMBIANCE,Ambiance
+OPT_VOL_VOIX,Voix et radio
+OPT_VOL_MUSIQUE,Musique
+OPT_TOUCHES_AIDE,Clique sur une commande puis appuie sur la nouvelle touche (ou un bouton de la souris).
+OPT_TOUCHES_DEFAUT,Touches par défaut
+OPT_TOUCHE_ATTENTE,… appuie sur une touche
+ACTION_AVANCER,Avancer
+ACTION_RECULER,Reculer
+ACTION_GAUCHE,Pas à gauche
+ACTION_DROITE,Pas à droite
+ACTION_COURIR,Courir
+ACTION_ACCROUPI,S'accroupir
+ACTION_PENCHER_GAUCHE,Se pencher à gauche
+ACTION_PENCHER_DROITE,Se pencher à droite
+ACTION_SAUTER,Sauter
+ACTION_TIRER,Tirer
+ACTION_VISER,Viser
+ACTION_RECHARGER,Recharger
+ACTION_INTERAGIR,Interagir
+ACTION_SOIGNER,Se soigner
+ACTION_DOCUMENTS,Documents
+ACTION_PAUSE,Pause

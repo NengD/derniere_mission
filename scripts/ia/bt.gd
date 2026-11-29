@@ -76,6 +76,35 @@ class Sequence:
 		_i = 0
 
 
+## Séquence réactive (sans mémoire) : repart du premier enfant à chaque tick, donc les conditions
+## de garde sont réévaluées en permanence (une action en cours est interrompue si sa condition tombe).
+class SequenceReactive:
+	extends Noeud
+	var enfants: Array = []
+	var _actif := -1
+
+	func _init(n: String, e: Array) -> void:
+		nom = n
+		enfants = e
+
+	func tick(bb: Dictionary, delta: float) -> int:
+		for i in enfants.size():
+			var r: int = enfants[i].tick(bb, delta)
+			if r == Etat.EN_COURS:
+				_actif = i
+				return r
+			if r == Etat.ECHEC:
+				reinitialiser()
+				return r
+		_actif = -1
+		return Etat.SUCCES
+
+	func reinitialiser() -> void:
+		if _actif != -1:
+			enfants[_actif].reinitialiser()
+		_actif = -1
+
+
 class Condition:
 	extends Noeud
 	var f: Callable
@@ -152,6 +181,11 @@ static func sel(n: String, e: Array) -> Selecteur:
 
 static func seq(n: String, e: Array) -> Sequence:
 	return Sequence.new(n, e)
+
+
+## Séquence réactive : [condition, action] réévaluée à chaque tick.
+static func garde(n: String, e: Array) -> SequenceReactive:
+	return SequenceReactive.new(n, e)
 
 
 static func si(n: String, f: Callable) -> Condition:
