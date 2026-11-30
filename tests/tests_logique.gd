@@ -71,6 +71,16 @@ func _init() -> void:
 	var e := EtatArme.new(15, 0, 3)
 	e.ramasser_chargeur(9)
 	verifier(e.poches == [9], "munitions ramassées sur un ennemi")
+	var m := EtatArme.new(15, 1, 3)
+	m.chargeur = 2
+	m.chambre = false
+	m.poches[0] = 7
+	m.garantir_minimum(2)
+	verifier(m.chargeur == 15 and m.chambre and m.poches == [15, 15], "reprise : munitions de départ garanties")
+	var m2 := EtatArme.new(15, 3, 3)
+	m2.poches[2] = 7
+	m2.garantir_minimum(2)
+	verifier(m2.poches.size() == 3 and m2.total() == 16 + 15 + 15 + 7, "reprise : surplus de chargeurs gardé")
 	var s := EtatArme.new(15, 2, 3)
 	s.tirer()
 	var s2 := EtatArme.new(15, 0, 3)

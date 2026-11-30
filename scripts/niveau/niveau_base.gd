@@ -1128,6 +1128,9 @@ func _restaurer(p: Dictionary) -> void:
 		joueur.depuis_dict({"pos": [depart.origin.x, depart.origin.y, depart.origin.z], "lacet": rad_to_deg(depart.basis.get_euler().y), "tangage": -4.0})
 	else:
 		joueur.depuis_dict(jd)
+		# on ne repart jamais à court : au moins les munitions de départ (avis du propriétaire, 30/11)
+		joueur.arme.garantir_minimum(2)
+		joueur._emettre_munitions()
 	if radio:
 		radio.vider()
 	echoue = false

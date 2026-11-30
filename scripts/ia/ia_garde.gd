@@ -464,6 +464,8 @@ func _sur_mort(_g: CorpsGarde) -> void:
 
 ## Cri d'alerte (voix 3D, bus « Voix ») : un seul par vague, pas à chaque garde en même temps.
 func _crier(nom := "alerte_cuidado", reponse := false) -> void:
+	if not CRIS_ACTIFS:
+		return
 	if not corps.vivant or corps.a_terre:
 		return
 	var maintenant := Time.get_ticks_msec()
@@ -1051,6 +1053,8 @@ const SONS_IA := ["tir_garde_1", "tir_garde_2", "tir_garde_loin_1", "tir_garde_l
 		"impact_beton_3", "chargeur_sortie", "chargeur_entree", "culasse"]
 ## cris d'alerte (voix CC0, voir CREDITS.md) : « ¡Cuidado! » à l'alerte, « ¡Vamos! » en réponse
 const SONS_ALERTE := ["alerte_cuidado", "alerte_vamos"]
+## retirés à la demande du propriétaire (30/11/2026) : remettre à true pour les réentendre
+const CRIS_ACTIFS := false
 const T_VAGUE_CRI := 4.0           # s : un seul cri (et au plus une réponse) par vague d'alerte
 static var _t_cri := -100000
 

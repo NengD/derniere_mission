@@ -32,6 +32,22 @@ func _init(cap := 15, nb_chargeurs := 2, graine := -1) -> void:
 		_rng.randomize()
 
 
+## Reprise à un point de contrôle : au moins l'équipement de départ (arme pleine, chambre
+## approvisionnée, `nb_chargeurs` chargeurs pleins en poche) ; ce qu'on avait en plus est gardé.
+func garantir_minimum(nb_chargeurs := 2) -> void:
+	chargeur = maxi(chargeur, capacite)
+	chambre = true
+	enrayee = false
+	occupe = 0.0
+	_action = ""
+	poches.sort()
+	poches.reverse()
+	while poches.size() < nb_chargeurs:
+		poches.append(capacite)
+	for i in nb_chargeurs:
+		poches[i] = maxi(poches[i], capacite)
+
+
 func cartouches_dans_arme() -> int:
 	return chargeur + (1 if chambre else 0)
 

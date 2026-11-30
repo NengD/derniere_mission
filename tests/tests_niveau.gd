@@ -122,7 +122,14 @@ func _initialize() -> void:
 	verifier(get_nodes_in_group("couvert").size() >= 8, "couverts posés")
 	verifier(niv.otages.size() == 1 and niv.documents.size() == 2, "un otage, deux documents")
 	verifier(niv.gameplay.get_node_or_null("PC_douane") != null and niv.gameplay.get_node_or_null("PC_tri") != null, "deux points de contrôle (douane, zone de tri)")
-	verifier(NavigationServer3D.map_get_path(carte, Vector3(-8, 0, -9), Vector3(14, 0, -116), true).size() > 2, "navigation : chemin du hangar à la voiture")
+	# le navmesh est cuit en tâche de fond : plus de décor = cuisson plus longue, on attend qu'il soit prêt
+	var chemin := PackedVector3Array()
+	for i in 600:
+		chemin = NavigationServer3D.map_get_path(carte, Vector3(-8, 0, -9), Vector3(14, 0, -116), true)
+		if chemin.size() > 2 and chemin[chemin.size() - 1].distance_to(Vector3(14, 0, -116)) < 2.0:
+			break
+		await physics_frame
+	verifier(chemin.size() > 2, "navigation : chemin du hangar à la voiture")
 	verifier(niv.est_pret, "niveau prêt après _ready (mode test synchrone)")
 	var j: Joueur = niv.joueur
 
