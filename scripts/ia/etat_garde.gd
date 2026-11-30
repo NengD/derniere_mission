@@ -21,12 +21,32 @@ const T_VIGILANCE := 30.0           # s de vigilance accrue après une alerte
 const REACTION_MIN := 0.4
 const REACTION_MAX := 0.8
 const REACTION_SURPRIS := 1.4       # multiplicateur si le garde était calme
-const DISPERSION_DEBUT := 8.0       # degrés au premier tir
-const DISPERSION_MIN := 2.2         # degrés après une visée prolongée
-const T_AJUSTEMENT := 2.4           # s pour réduire la dispersion d'environ 63 %
-const FACTEUR_BRAS := 1.9
-const FACTEUR_SOL := 1.4
-const FACTEUR_CIBLE_BOUGE := 1.35
+# précision (demi-angle du cône de tir, degrés ; tirage de Dispersion.direction, dense au centre).
+# Réglée pour ≈ 55 % de touches à 10 m sur un joueur immobile éclairé une fois recalé, ≈ 15 % s'il
+# se déplace de côté dans le noir (vérifié par tests_ia.gd, tirage simulé sur la silhouette).
+const DISPERSION_BASE := 4.1        # degrés : garde recalé, cible immobile éclairée, calme
+const RECALAGE_DEBUT := 1.2         # +120 % au début de la visée…
+const T_AJUSTEMENT := 1.6           # … qui retombe en ~1,6 s (63 %)
+const PAR_MS_LATERAL := 0.35        # +35 % par m/s de vitesse latérale de la cible
+const PAR_MS_RADIAL := 0.08         # +8 % par m/s en approche / fuite
+const NOIR := 1.6                   # facteur dans le noir complet (lumière 0) ; 1 en pleine lumière
+const PAR_STRESS := 0.6             # +60 % au stress maximal
+const DISTANCE_LOIN := 12.0         # au-delà, les tirs s'ouvrent un peu plus (+1/30 par m)
+const FACTEUR_BRAS := 1.8
+const FACTEUR_SOL := 1.7
+# premières balles d'un engagement : décalage systématique (visée pas encore posée), qui se résorbe
+const BIAIS_DEBUT := 2.6            # degrés à la 1re balle (×(1 + stress))
+const BALLES_RECALAGE := 1.8        # balles pour réduire le biais de 63 %
+const RETARD_VISEE := 0.12          # s : la visée suit une cible qui bouge avec ce retard
+# stress (0..1) : alerte soudaine, tirs reçus, blessure, camarade tué ; retombe doucement
+const STRESS_ALERTE := 0.45
+const STRESS_TIR_PROCHE := 0.3
+const STRESS_TOUCHE := 0.6
+const STRESS_CAMARADE := 0.5
+const OUBLI_STRESS := 0.07          # par seconde
+# tir à terre : plus lent (se redresser, lever le bras) et cadence réduite
+const DELAI_SOL := 1.7              # s après la chute avant le premier tir
+const CADENCE_SOL := 2.2            # multiplicateur du délai entre deux balles
 
 var phase: Phase = Phase.CALME
 var suspicion := 0.0
@@ -37,12 +57,20 @@ var t_sans_voir := 0.0
 var vigilance := 0.0                # > 0 : portée de vue accrue (après une alerte)
 var voit := false
 var surpris := false                # l'alerte est venue d'un état calme (réaction plus lente)
+var stress := 0.0                   # 0..1 : moins précis quand il est secoué
+var balles_engagement := 0          # balles tirées depuis le début de l'engagement (biais qui se résorbe)
 
 
 func changer(p: Phase) -> void:
 	if p == phase:
 		return
 	surpris = phase == Phase.CALME or phase == Phase.SUSPICION
+	if p == Phase.COMBAT:
+		balles_engagement = 0
+		if surpris:
+			stresser(STRESS_ALERTE)
+	elif p == Phase.ALERTE:
+		stresser(STRESS_ALERTE * 0.6)
 	phase = p
 	t_phase = 0.0
 	if p == Phase.ALERTE or p == Phase.COMBAT or p == Phase.RECHERCHE:
@@ -57,6 +85,7 @@ func en_alerte() -> bool:
 func percevoir(delta: float, gain: float, pos_cible: Vector3) -> void:
 	t_phase += delta
 	vigilance = max(0.0, vigilance - delta)
+	stress = max(0.0, stress - OUBLI_STRESS * delta)
 	voit = gain > 0.0
 	if voit:
 		var acc := 4.0 if en_alerte() else 1.0
@@ -130,8 +159,14 @@ func alerter(pos: Vector3) -> void:
 	changer(Phase.ALERTE)
 
 
+## Monte le stress (borné à 1).
+func stresser(quantite: float) -> void:
+	stress = clampf(stress + quantite, 0.0, 1.0)
+
+
 ## Touché sans avoir vu le tireur : combat immédiat, la menace vient de `pos`.
 func touche(pos: Vector3) -> void:
+	stresser(STRESS_TOUCHE)
 	derniere_pos = pos
 	connait_pos = true
 	suspicion = 1.0
@@ -201,16 +236,41 @@ static func temps_reaction(alea: float, surpris_ := false) -> float:
 	return t * (REACTION_SURPRIS if surpris_ else 1.0)
 
 
-## Dispersion du tir en degrés : diminue avec le temps passé à viser la cible.
-static func dispersion(t_visee: float, bras_blesse: bool, a_terre: bool, cible_bouge: bool) -> float:
-	var d: float = DISPERSION_MIN + (DISPERSION_DEBUT - DISPERSION_MIN) * exp(-max(t_visee, 0.0) / T_AJUSTEMENT)
+## Dispersion du tir (demi-angle en degrés) : `distance` m, vitesses de la cible (m/s) perpendiculaire
+## et parallèle à la ligne de tir, `lumiere` 0..1 sur la cible, `stress` 0..1, `t_visee` s passées à
+## viser cette cible, blessures du tireur.
+static func dispersion(distance: float, v_laterale: float, v_radiale: float, lumiere: float, stress_: float,
+		t_visee: float, bras_blesse := false, a_terre := false) -> float:
+	var d := DISPERSION_BASE * (1.0 + RECALAGE_DEBUT * exp(-max(t_visee, 0.0) / T_AJUSTEMENT))
+	d *= 1.0 + PAR_MS_LATERAL * absf(v_laterale) + PAR_MS_RADIAL * absf(v_radiale)
+	d *= lerpf(NOIR, 1.0, clampf(lumiere, 0.0, 1.0))
+	d *= 1.0 + PAR_STRESS * clampf(stress_, 0.0, 1.0)
+	d *= 1.0 + maxf(0.0, distance - DISTANCE_LOIN) / 30.0
 	if bras_blesse:
 		d *= FACTEUR_BRAS
 	if a_terre:
 		d *= FACTEUR_SOL
-	if cible_bouge:
-		d *= FACTEUR_CIBLE_BOUGE
 	return d
+
+
+## Biais (degrés) des premières balles d'un engagement : souvent à côté, puis il se recale.
+static func biais(balles: int, stress_: float) -> float:
+	return BIAIS_DEBUT * (1.0 + clampf(stress_, 0.0, 1.0)) * exp(-float(maxi(balles, 0)) / BALLES_RECALAGE)
+
+
+## Retard de la visée sur une cible qui se déplace de côté (m, derrière elle).
+static func retard(v_laterale: float) -> float:
+	return absf(v_laterale) * RETARD_VISEE
+
+
+## La balle (direction tirée dans le cône, cf. Dispersion.direction avec r1, r2) touche-t-elle une
+## silhouette debout visée à la poitrine (0,56 m de large, 1,72 m de haut) ? `decalage` = point
+## visé décalé de côté (m). Sert aux tests d'équilibrage.
+static func touche_silhouette(angle_deg: float, distance: float, decalage: Vector2, r1: float, r2: float) -> bool:
+	var rayon := tan(deg_to_rad(angle_deg)) * r1 * distance
+	var x := cos(r2 * TAU) * rayon + decalage.x
+	var y := sin(r2 * TAU) * rayon + decalage.y
+	return absf(x) < 0.28 and y > -1.3 and y < 0.42
 
 
 ## Le nœud (ou un de ses 4 premiers parents) est-il un otage ? Les otages ne sont jamais visés.

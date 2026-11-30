@@ -99,8 +99,8 @@ func _initialize() -> void:
 	faux_joueur.queue_free()
 
 	print("== Radio")
-	verifier(RadioFaucon.duree_pour("court") == 3.5, "réplique courte : 3,5 s au moins")
-	verifier(RadioFaucon.duree_pour("x".repeat(400)) == 11.0, "réplique longue : 11 s au plus")
+	verifier(RadioFaucon.duree_pour("court") == 2.5, "réplique courte : 2,5 s au moins")
+	verifier(is_equal_approx(RadioFaucon.duree_pour("x".repeat(100)), 8.0), "durée de lecture : 2 s + 0,06 s par caractère")
 
 	print("== Niveau 1 (chargement complet, sans rendu)")
 	NiveauBase.mode_force = "test"
@@ -123,7 +123,43 @@ func _initialize() -> void:
 	verifier(niv.otages.size() == 1 and niv.documents.size() == 2, "un otage, deux documents")
 	verifier(niv.gameplay.get_node_or_null("PC_douane") != null and niv.gameplay.get_node_or_null("PC_tri") != null, "deux points de contrôle (douane, zone de tri)")
 	verifier(NavigationServer3D.map_get_path(carte, Vector3(-8, 0, -9), Vector3(14, 0, -116), true).size() > 2, "navigation : chemin du hangar à la voiture")
+	verifier(niv.est_pret, "niveau prêt après _ready (mode test synchrone)")
 	var j: Joueur = niv.joueur
+
+	print("== Sous-titres de la radio")
+	var radio: RadioFaucon = niv.radio
+	var cam: CameraPieton = j.effet
+	radio.dire("RADIO_N1_02", ["accroupir"])
+	var st1 := cam.sous_titre_affiche()
+	verifier(st1.contains(tr("RADIO_N1_02").left(12)), "réplique affichée aussitôt")
+	var d1 := radio.reste()
+	verifier(d1 >= 2.5 and absf(d1 - RadioFaucon.duree_pour(tr("RADIO_N1_02") % [RadioFaucon.nom_touche("accroupir")])) < 0.01, "durée de la réplique = durée de lecture (%.1f s)" % d1)
+	radio.dire("RADIO_N1_05")
+	verifier(cam.sous_titre_affiche().contains(tr("RADIO_N1_05").left(12)) and not cam.sous_titre_affiche().contains(tr("RADIO_N1_02").left(12)), "une nouvelle réplique remplace l'ancienne")
+	var d2 := radio.reste()
+	# simulation pas à pas (la radio et la caméra comptent chacune le temps)
+	var tt := 0.0
+	while tt < d2 - 0.2:
+		radio._process(0.1)
+		cam._process(0.1)
+		tt += 0.1
+	verifier(cam.sous_titre_affiche() != "", "réplique encore lisible juste avant sa fin")
+	for k in 5:
+		radio._process(0.1)
+		cam._process(0.1)
+	verifier(cam.sous_titre_affiche() == "" and radio.en_cours() == "", "réplique effacée après sa durée de lecture")
+	# en temps réel : une réplique courte disparaît d'elle-même (2,5 s)
+	radio.dire("TEST_COURT")
+	var debut := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - debut < 3200:
+		await process_frame
+	verifier(cam.sous_titre_affiche() == "", "en temps réel : réplique courte disparue après 2,5 s")
+	# largeur : relative à l'écran (l'interface est mise à l'échelle depuis 1920 × 1080)
+	var lab := cam.sous_titre_controle()
+	verifier(lab.anchor_left > 0.0 and lab.anchor_right < 1.0 and lab.offset_left == 0.0 and lab.offset_right == 0.0, "sous-titre : largeur relative à l'écran")
+	verifier(str(ProjectSettings.get_setting("display/window/stretch/mode")) == "canvas_items" and str(ProjectSettings.get_setting("display/window/stretch/aspect")) == "expand", "interface mise à l'échelle (canvas_items, expand)")
+	verifier(NiveauBase._cadrage_libre("pos=1,2,3:regard=4,5,6:attente=2").get("regard") == Vector3(4, 5, 6), "cadrage libre en argument")
+
 	var ids := spawns.map(func(m) -> String: return String(m.name))
 	var a_id: String = ids[0]
 	var b_id: String = ids[1]

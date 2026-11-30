@@ -58,14 +58,24 @@ func _ready() -> void:
 	_id = _label(Vector2(64, 80), 18, Color(0.85, 0.85, 0.82, 0.6))
 	_id.text = tr("CAM_ID")
 
+	# sous-titre : largeur relative à l'écran (12 % de marge de chaque côté), collé en bas, il grandit
+	# vers le haut s'il passe sur plusieurs lignes ; l'interface entière est mise à l'échelle
+	# (project.godot : stretch canvas_items, base 1920 × 1080, aspect expand)
 	_sous_titre = _label(Vector2.ZERO, 30, Color(0.95, 0.95, 0.92))
-	_sous_titre.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
-	_sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_sous_titre.offset_left = -700
-	_sous_titre.offset_right = 700
-	_sous_titre.offset_top = -170
+	_sous_titre.anchor_left = 0.12
+	_sous_titre.anchor_right = 0.88
+	_sous_titre.anchor_top = 1.0
+	_sous_titre.anchor_bottom = 1.0
+	_sous_titre.offset_left = 0
+	_sous_titre.offset_right = 0
+	_sous_titre.offset_top = -90
 	_sous_titre.offset_bottom = -90
+	_sous_titre.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_sous_titre.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_sous_titre.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.75))
+	_sous_titre.add_theme_constant_override("outline_size", 6)
 	_sous_titre.visible = false
 
 	_aide = _label(Vector2.ZERO, 22, Color(0.9, 0.9, 0.86, 0.8))
@@ -196,10 +206,20 @@ func regler_blessure(sang: float, trouble: float) -> void:
 
 
 ## Sous-titre (texte déjà traduit) affiché `duree` secondes ; texte vide = efface.
+## Une nouvelle réplique remplace l'ancienne.
 func sous_titre(texte: String, duree := 4.0) -> void:
 	_sous_titre.text = texte
 	_sous_titre.visible = texte != ""
-	_sous_titre_reste = duree
+	_sous_titre_reste = duree if texte != "" else 0.0
+
+
+## Texte du sous-titre affiché ("" si aucun) : pour les tests.
+func sous_titre_affiche() -> String:
+	return _sous_titre.text if _sous_titre.visible else ""
+
+
+func sous_titre_controle() -> Label:
+	return _sous_titre
 
 
 ## Texte d'aide d'interaction (déjà traduit) ; vide = masqué.

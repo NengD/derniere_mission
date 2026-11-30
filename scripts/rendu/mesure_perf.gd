@@ -40,7 +40,7 @@ func resultat() -> String:
 	var moy := tri.size() / somme
 	var bas := n1 / lent
 	return "%s  %dx%d  qualite=%s  images=%d  moyenne=%.1f i/s  1%%bas=%.1f i/s  pire=%.1f ms  GPU=%s" % [
-		etiquette, get_viewport().get_visible_rect().size.x, get_viewport().get_visible_rect().size.y,
+		etiquette, get_window().size.x, get_window().size.y,
 		str(get_node("/root/Reglages").call("get_v", "qualite")) if has_node("/root/Reglages") else "?",
 		tri.size(), moy, bas, tri[tri.size() - 1] * 1000.0, RenderingServer.get_video_adapter_name()]
 

@@ -152,12 +152,61 @@ func _tests_purs() -> void:
 		ok_r = ok_r and tr_ >= 0.4 - 0.001 and tr_ <= 0.8 + 0.001
 	verifier(ok_r, "temps de réaction entre 0,4 et 0,8 s")
 	verifier(EtatGarde.temps_reaction(0.5, true) > EtatGarde.temps_reaction(0.5, false), "surpris : réaction plus lente")
-	verifier(EtatGarde.dispersion(0.0, false, false, false) > EtatGarde.dispersion(1.0, false, false, false), "la précision s'améliore en visant")
-	verifier(EtatGarde.dispersion(1.0, false, false, false) > EtatGarde.dispersion(5.0, false, false, false), "… et encore après quelques secondes")
-	verifier(EtatGarde.dispersion(100.0, false, false, false) >= EtatGarde.DISPERSION_MIN - 0.001, "dispersion minimale bornée")
-	verifier(EtatGarde.dispersion(2.0, true, false, false) > EtatGarde.dispersion(2.0, false, false, false), "bras blessé : moins précis")
-	verifier(EtatGarde.dispersion(2.0, false, true, false) > EtatGarde.dispersion(2.0, false, false, false), "à terre : moins précis")
-	verifier(EtatGarde.dispersion(2.0, false, false, true) > EtatGarde.dispersion(2.0, false, false, false), "cible qui bouge : moins précis")
+	print("== Précision : dispersion selon la situation")
+	var D := func(dist: float, vlat: float, lum: float, st: float, tv: float, bras := false, sol := false) -> float:
+		return EtatGarde.dispersion(dist, vlat, 0.0, lum, st, tv, bras, sol)
+	verifier(D.call(10.0, 0.0, 1.0, 0.0, 0.0) > D.call(10.0, 0.0, 1.0, 0.0, 1.0), "la précision s'améliore en visant")
+	verifier(D.call(10.0, 0.0, 1.0, 0.0, 1.0) > D.call(10.0, 0.0, 1.0, 0.0, 6.0), "… et encore après quelques secondes")
+	verifier(absf(D.call(10.0, 0.0, 1.0, 0.0, 100.0) - EtatGarde.DISPERSION_BASE) < 0.01, "dispersion minimale bornée")
+	verifier(D.call(10.0, 2.6, 1.0, 0.0, 3.0) > D.call(10.0, 0.0, 1.0, 0.0, 3.0) * 1.6, "cible qui passe de côté : nettement moins précis")
+	verifier(EtatGarde.dispersion(10.0, 0.0, 2.6, 1.0, 0.0, 3.0) < D.call(10.0, 2.6, 1.0, 0.0, 3.0), "approche de face : moins gênant que de côté")
+	verifier(D.call(10.0, 0.0, 0.1, 0.0, 3.0) > D.call(10.0, 0.0, 1.0, 0.0, 3.0) * 1.3, "cible dans le noir : moins précis")
+	verifier(D.call(10.0, 0.0, 1.0, 1.0, 3.0) > D.call(10.0, 0.0, 1.0, 0.0, 3.0), "garde stressé : moins précis")
+	verifier(D.call(10.0, 0.0, 1.0, 0.0, 3.0, true) > D.call(10.0, 0.0, 1.0, 0.0, 3.0), "bras blessé : moins précis")
+	verifier(D.call(10.0, 0.0, 1.0, 0.0, 3.0, false, true) > D.call(10.0, 0.0, 1.0, 0.0, 3.0), "à terre : moins précis")
+	verifier(D.call(30.0, 0.0, 1.0, 0.0, 3.0) > D.call(10.0, 0.0, 1.0, 0.0, 3.0), "de loin : cône un peu plus ouvert")
+	verifier(EtatGarde.biais(0, 0.5) > 2.0 and EtatGarde.biais(6, 0.5) < EtatGarde.biais(0, 0.5) * 0.1, "premières balles décalées, puis recalage")
+	verifier(EtatGarde.biais(0, 1.0) > EtatGarde.biais(0, 0.0), "stressé : premières balles plus à côté")
+	verifier(EtatGarde.retard(3.0) > EtatGarde.retard(1.0) and EtatGarde.retard(0.0) == 0.0, "visée en retard sur une cible qui bouge")
+	var st := EtatGarde.new()
+	st.entendre(Vector3(5, 0, 0), 1.0)
+	var s_alerte := st.stress
+	st.touche(Vector3(5, 0, 0))
+	verifier(s_alerte > 0.0 and st.stress > s_alerte, "stress : alerte, puis touché")
+	for i in 300:
+		st.percevoir(0.1, 0.0, Vector3.ZERO)
+	verifier(st.stress < 0.01, "le stress retombe avec le temps")
+	verifier(st.balles_engagement == 0, "engagement : compteur de balles remis à zéro au combat")
+
+	print("== Précision : taux de touches simulés (silhouette debout)")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 1234
+	var taux := func(dist: float, vlat: float, lum: float, st_: float, tv: float, balles: int, sol := false) -> float:
+		var n := 4000
+		var h := 0
+		for k in n:
+			var ang: float = EtatGarde.dispersion(dist, vlat, 0.0, lum, st_, tv, false, sol)
+			var b: float = tan(deg_to_rad(EtatGarde.biais(balles, st_))) * dist
+			var dec := Vector2(EtatGarde.retard(vlat) + b * cos(rng.randf() * TAU), 0.0)
+			if EtatGarde.touche_silhouette(ang, dist, dec, rng.randf(), rng.randf()):
+				h += 1
+		return float(h) / n
+	var recale: float = taux.call(10.0, 0.0, 1.0, 0.1, 4.0, 8)
+	verifier(recale >= 0.48 and recale <= 0.62, "10 m, joueur immobile éclairé, garde recalé : %.0f %% (vise 50-60)" % (recale * 100.0))
+	var noir: float = taux.call(10.0, 2.6, 0.12, 0.3, 4.0, 8)
+	verifier(noir >= 0.08 and noir <= 0.22, "10 m, joueur qui marche de côté dans le noir : %.0f %% (vise 10-20)" % (noir * 100.0))
+	var premiere: float = taux.call(10.0, 0.0, 1.0, 0.5, 0.0, 0)
+	verifier(premiere < recale * 0.6, "première balle d'un engagement souvent à côté : %.0f %%" % (premiere * 100.0))
+	var a_terre: float = taux.call(10.0, 0.0, 1.0, 0.6, 4.0, 8, true)
+	verifier(a_terre < recale * 0.75, "à terre : %.0f %% de touches" % (a_terre * 100.0))
+	verifier(EtatGarde.DELAI_SOL >= 1.0 and EtatGarde.CADENCE_SOL > 1.5, "à terre : premier tir retardé, cadence réduite")
+
+	print("== Cri d'alerte")
+	var sons_ok := true
+	for n in IaGarde.SONS_ALERTE:
+		sons_ok = sons_ok and ResourceLoader.exists("res://assets/sons/%s.wav" % n)
+	verifier(sons_ok and IaGarde.SONS_ALERTE.size() >= 2, "voix d'alerte présentes (%s)" % ", ".join(IaGarde.SONS_ALERTE))
+	verifier(IaGarde.T_VAGUE_CRI >= 2.0, "un seul cri par vague d'alerte")
 
 	print("== Otages")
 	var otage := Node3D.new()
@@ -225,5 +274,12 @@ func _tests_scene() -> void:
 	g.recevoir_tir(55.0, "thigh_l", g.global_position + Vector3.UP * 0.6, Vector3.BACK, Vector3.FORWARD, j)
 	verifier(g.a_terre and g.vivant, "touché à la jambe : à terre, vivant")
 	var avant := ia.tirs
-	await _attendre(3.0)
+	await _attendre(1.2)
+	verifier(ia.tirs == avant, "à terre : il se redresse avant de tirer (pas de tir pendant 1,2 s)")
+	await _attendre(3.3)
 	verifier(ia.tirs > avant, "tire depuis le sol (%d balles)" % (ia.tirs - avant))
+	verifier(g.pose_sol.poids > 0.95 and g.pose_sol.visee > 0.9, "posture assise, bras tendu vers le joueur")
+	var bc := g.bouche_canon()
+	var vers_j := (ia.point_cible() - bc.origin).normalized()
+	verifier((-bc.basis.z).normalized().dot(vers_j) > 0.94, "arme dans l'axe du joueur (écart %.0f°)" % rad_to_deg((-bc.basis.z).normalized().angle_to(vers_j)))
+	verifier(g.yeux().y < 1.1, "yeux à hauteur d'homme assis")

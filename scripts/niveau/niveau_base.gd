@@ -25,6 +25,22 @@ const IA := "res://scripts/ia/ia_garde.gd"
 ## Mode imposé par les tests (« test » : ni carton, ni IA, ni écriture sur le disque, ni souris).
 static var mode_force := ""
 
+## Version des données cuites en cache (à augmenter si la cuisson VoxelGI change).
+const VERSION_GI := 2
+const CACHE := "user://cache/"
+## Objets exclus de la voxélisation : plus grande dimension sous TAILLE_GI_MIN, ou deux plus petites
+## dimensions sous EPAISSEUR_GI_MIN (câbles, tuyaux fins, bouteilles…). Ils reçoivent l'éclairage
+## global sans être voxélisés (GI_MODE_DISABLED) : la cuisson reste rapide même avec beaucoup de décor.
+const TAILLE_GI_MIN := 0.7
+const EPAISSEUR_GI_MIN := 0.12
+
+signal pret                        ## niveau chargé (le jeu commence)
+var est_pret := false
+var chargement: EcranChargement
+var _synchrone := false
+var _precharges: Array[Resource] = []
+var _info_gi := ""
+
 var numero := 1
 var mode := "jeu"
 var sortie := ""
@@ -107,9 +123,19 @@ func apres_restauration() -> void:
 
 # ================================================================ chargement
 
+## Chargement en plusieurs images derrière un écran animé (la fenêtre ne gèle jamais longtemps) :
+## 1. préchargement en parallèle (fils) des ressources notées au chargement précédent
+##    (user://cache/precharge_niveau<N>.txt) ; 2. construction ; 3. éclairage global : chaque zone
+##    VoxelGI est relue depuis le cache (user://cache/gi/, clé = empreinte de la géométrie + version)
+##    ou cuite puis enregistrée ; les petits objets (déchets, câbles, cartons…) ne sont pas voxélisés
+##    (ils reçoivent quand même l'éclairage global) ; 4. navigation, joueur, gardes ; 5. préchauffage
+##    des écrans (polices, styles) ; puis `pret`. En mode test et vidéo, tout se fait dans _ready.
 func _ready() -> void:
 	_t0 = Time.get_ticks_msec()
 	process_physics_priority = -10
+	set_process(false)
+	set_physics_process(false)
+	set_process_unhandled_input(false)
 	var a := OS.get_cmdline_user_args()
 	if a.size() > 0:
 		mode = a[0]
@@ -119,6 +145,7 @@ func _ready() -> void:
 		vue = a[2]
 	if mode_force != "":
 		mode = mode_force
+	_synchrone = mode == "test" or mode == "video" or DisplayServer.get_name() == "headless"
 	var jeu := get_node("/root/Jeu")
 	if mode != "jeu":
 		jeu.sans_disque = true
@@ -129,6 +156,21 @@ func _ready() -> void:
 	if ResourceLoader.exists(IA):
 		_ia = load(IA) as GDScript
 	get_viewport().use_occlusion_culling = true
+	# au tout début du niveau (jeu réel), le carton d'introduction est opaque : la première image 3D
+	# (compilation des pipelines, ~1,5 s) se fait derrière lui plutôt que sous l'écran de chargement
+	var chauffe_3d := not (mode == "jeu" and str(jeu.point_controle.get("id", "debut")) == "debut")
+	if OS.get_environment("DM_CHAUFFE_3D") == "0":     # mesure du chargement vu en jeu réel
+		chauffe_3d = false
+	if not _synchrone:
+		get_viewport().disable_3d = true
+		chargement = EcranChargement.new()
+		add_child(chargement)
+		await _image()
+		await _image()
+	var t_pre := Time.get_ticks_msec()
+	await _precharger()
+	t_pre = Time.get_ticks_msec() - t_pre
+	_avancer(0.15)
 
 	rendu = RenduNiveau.new()
 	rendu.name = "Rendu"
@@ -144,17 +186,22 @@ func _ready() -> void:
 	kit_portes.graine = 77
 	kit_portes.add_to_group("nav_geo")    # les battants ouverts comptent comme obstacles
 	decor.add_child(kit_portes)
+	var t_construire := Time.get_ticks_msec()
 	construire()
-	var t_construire := Time.get_ticks_msec() - _t0
+	t_construire = Time.get_ticks_msec() - t_construire
+	_avancer(0.45)
+	await _image()
 	KitDecor.marquer(structure)
 	KitDecor.marquer(decor)
 	_fondu_lumieres()
 	var t_gi := Time.get_ticks_msec()
-	_cuire_gi()
+	await _cuire_gi()
 	t_gi = Time.get_ticks_msec() - t_gi
+	_avancer(0.85)
 	var t_nav := Time.get_ticks_msec()
 	_cuire_nav()
 	t_nav = Time.get_ticks_msec() - t_nav
+	await _image()
 
 	joueur = (load("res://scenes/joueur/joueur.tscn") as PackedScene).instantiate()
 	joueur.pilote_auto = mode != "jeu"
@@ -180,10 +227,41 @@ func _ready() -> void:
 	for o in otages:
 		o.libere.connect(_sur_otage_libere)
 		o.tue.connect(_sur_otage_tue)
+	var t_gardes := Time.get_ticks_msec()
 	_restaurer(jeu.point_controle)
+	t_gardes = Time.get_ticks_msec() - t_gardes
 	FxSang.prechauffer(self, joueur.global_position + Vector3(0, 1.4, -0.6))
+	if chauffe_3d:
+		get_viewport().disable_3d = false
+	if not _synchrone and OS.get_environment("DM_SANS_PRECHAUFFE") == "":
+		# écrans (pause, options, documents, mort, score) dessinés une image sous le rideau :
+		# polices rastérisées et styles compilés avant le jeu (sinon à-coup à la 1re ouverture)
+		ecrans.prechauffer(documents.map(func(d: DocumentNiveau) -> String: return tr(d.cle_texte)))
+		var echantillon := "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 àâçéèêëîïôùûœ ÀÉÈÇ «»…’'-:;,.!?()"
+		joueur.effet.sous_titre(echantillon, 1.0)
+		joueur.effet.aide(echantillon)
+		await _image()
+		await _image()
+		ecrans.fin_prechauffage()
+		joueur.effet.sous_titre("")
+		joueur.effet.aide(joueur._texte_aide)
+		await _image()
+	_ecrire_manifeste()
 	temps_chargement = (Time.get_ticks_msec() - _t0) / 1000.0
-	_noter("chargement %.2f s (construction %d ms, VoxelGI %d ms, navigation %d ms, %d gardes, %d lumières)" % [temps_chargement, t_construire, t_gi, t_nav, gardes.size(), lumieres.find_children("*", "Light3D", true, false).size()])
+	_noter("chargement %.2f s (préchargement %d ms, %d ressources ; construction %d ms ; VoxelGI %d ms, %s ; navigation %d ms ; %d gardes en %d ms, %d lumières)" % [temps_chargement, t_pre, _precharges.size(), t_construire, t_gi, _info_gi, t_nav, gardes.size(), t_gardes, lumieres.find_children("*", "Light3D", true, false).size()])
+	est_pret = true
+	get_viewport().disable_3d = false
+	set_process(true)
+	set_physics_process(true)
+	set_process_unhandled_input(true)
+	if chargement:
+		chargement.fermer()
+		chargement = null
+	if OS.get_environment("TRACE_IMAGES") != "":
+		var tr_i: Node = load("res://scripts/test/trace_images.gd").new()
+		tr_i.name = "TraceImages"
+		add_child(tr_i)
+	pret.emit()
 
 	match mode:
 		"jeu":
@@ -202,10 +280,138 @@ func _ready() -> void:
 				add_child(_perf)
 		"video":
 			_etapes = etapes_video()
-			# vidéo en 1280×720 : l'interface (pensée pour 1080p) est mise à l'échelle
-			get_tree().root.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
-			get_tree().root.content_scale_size = Vector2i(1920, 1080)
 			joueur.effet.saccades = true
+	if mode == "perf" and vue == "menus":
+		_tester_menus()
+
+
+## Laisse passer une image (écran de chargement animé) ; rien en mode synchrone.
+func _image() -> void:
+	if _synchrone:
+		return
+	await get_tree().process_frame
+
+
+func _avancer(f: float) -> void:
+	if chargement:
+		chargement.avancer(f)
+
+
+## Cache livré avec le jeu (res://data/cache/) : écrit quand la variable d'environnement
+## DM_CACHE_RES est définie (hors jeu exporté), à faire juste avant un export pour que le premier
+## lancement soit rapide lui aussi. Sinon tout vit dans user://cache/.
+const CACHE_LIVRE := "res://data/cache/"
+
+
+func _fichier_manifeste(livre := false) -> String:
+	return (CACHE_LIVRE if livre else CACHE) + "precharge_niveau%d.txt" % numero
+
+
+static func _ecrire_cache_livre() -> bool:
+	return OS.get_environment("DM_CACHE_RES") != "" and not OS.has_feature("template")
+
+
+## Lance en parallèle (fils) le chargement des ressources notées au chargement précédent, puis les
+## garde en mémoire : construire() les retrouve dans le cache de ressources de Godot.
+func _precharger() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	var fichier := _fichier_manifeste()
+	if not FileAccess.file_exists(fichier):
+		fichier = _fichier_manifeste(true)
+		if not FileAccess.file_exists(fichier):
+			return
+	var f := FileAccess.open(fichier, FileAccess.READ)
+	if f == null:
+		return
+	var chemins: PackedStringArray = []
+	while not f.eof_reached():
+		var c := f.get_line().strip_edges()
+		if c != "" and ResourceLoader.exists(c):
+			if ResourceLoader.load_threaded_request(c, "", true) == OK:
+				chemins.append(c)
+	var restants := chemins.duplicate()
+	var n := float(maxi(1, chemins.size()))
+	while not restants.is_empty():
+		var suivants: PackedStringArray = []
+		for c in restants:
+			var st := ResourceLoader.load_threaded_get_status(c)
+			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				suivants.append(c)
+			elif st == ResourceLoader.THREAD_LOAD_LOADED:
+				var r := ResourceLoader.load_threaded_get(c)
+				if r:
+					_precharges.append(r)
+		restants = suivants
+		_avancer(0.15 * (1.0 - restants.size() / n))
+		if not restants.is_empty():
+			if _synchrone:
+				OS.delay_msec(2)
+			else:
+				await get_tree().process_frame
+
+
+## Note les ressources (scènes, textures, shaders, sons) utilisées par le niveau, pour les précharger
+## en parallèle la fois suivante.
+func _ecrire_manifeste() -> void:
+	if DisplayServer.get_name() == "headless" or mode == "test":
+		return
+	var vus := {}
+	var ajouter := func(r: Resource) -> void:
+		if r == null:
+			return
+		var p := r.resource_path
+		if p.begins_with("res://") and not p.contains("::"):
+			vus[p] = true
+	var matieres: Array[Material] = []
+	for n in find_children("*", "", true, false):
+		if n.scene_file_path != "":
+			vus[n.scene_file_path] = true
+		if n is GeometryInstance3D:
+			var gi := n as GeometryInstance3D
+			matieres.append(gi.material_override)
+			matieres.append(gi.material_overlay)
+			if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+				var mi := n as MeshInstance3D
+				ajouter.call(mi.mesh)
+				for s in mi.mesh.get_surface_count():
+					matieres.append(mi.get_surface_override_material(s))
+					matieres.append(mi.mesh.surface_get_material(s))
+		elif n is Decal:
+			for k in Decal.TEXTURE_MAX:
+				ajouter.call((n as Decal).get_texture(k))
+		elif n is AudioStreamPlayer3D:
+			ajouter.call((n as AudioStreamPlayer3D).stream)
+		elif n is AudioStreamPlayer:
+			ajouter.call((n as AudioStreamPlayer).stream)
+	var faits := {}
+	while not matieres.is_empty():
+		var m: Material = matieres.pop_back()
+		if m == null or faits.has(m):
+			continue
+		faits[m] = true
+		ajouter.call(m)
+		matieres.append(m.next_pass)
+		if m is BaseMaterial3D:
+			for k in BaseMaterial3D.TEXTURE_MAX:
+				ajouter.call((m as BaseMaterial3D).get_texture(k))
+		elif m is ShaderMaterial and (m as ShaderMaterial).shader:
+			var sm := m as ShaderMaterial
+			ajouter.call(sm.shader)
+			for u in sm.shader.get_shader_uniform_list():
+				var v = sm.get_shader_parameter(u["name"])
+				if v is Resource:
+					ajouter.call(v)
+	DirAccess.make_dir_recursive_absolute(CACHE)
+	var cibles := [_fichier_manifeste()]
+	if _ecrire_cache_livre():
+		DirAccess.make_dir_recursive_absolute(CACHE_LIVRE)
+		cibles.append(_fichier_manifeste(true))
+	for c in cibles:
+		var f := FileAccess.open(c, FileAccess.WRITE)
+		if f:
+			for p in vus:
+				f.store_line(p)
 
 
 func _noeud(nom: String) -> Node3D:
@@ -695,9 +901,56 @@ func _fondu_lumieres() -> void:
 		li.distance_fade_length = 6.0
 
 
+## Petits objets hors voxélisation (voir TAILLE_GI_MIN) ; renvoie les maillages qui restent voxélisés
+## avec leur boîte monde.
+func _maillages_gi() -> Array:
+	var garde: Array = []
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or mi.gi_mode != GeometryInstance3D.GI_MODE_STATIC or not mi.is_visible_in_tree():
+			continue
+		var bb: AABB = mi.global_transform * mi.get_aabb()
+		var t := [bb.size.x, bb.size.y, bb.size.z]
+		t.sort()
+		if t[2] < TAILLE_GI_MIN or t[1] < EPAISSEUR_GI_MIN:
+			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+			continue
+		garde.append([mi, bb])
+	return garde
+
+
+## Empreinte de ce qui compte pour une zone VoxelGI : forme, place, couleur et émission des maillages.
+func _cle_gi(b: AABB, subdiv: int, maillages: Array) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(var_to_bytes([VERSION_GI, numero, b, subdiv, Engine.get_version_info()["hex"]]))
+	for e in maillages:
+		var bb: AABB = e[1]
+		if not bb.intersects(b):
+			continue
+		var mi: MeshInstance3D = e[0]
+		var info: Array = [mi.global_transform, mi.get_aabb(), mi.mesh.get_surface_count()]
+		for s in mi.mesh.get_surface_count():
+			info.append(mi.mesh.surface_get_array_len(s) if mi.mesh is ArrayMesh else 0)
+			var m: Material = mi.material_override if mi.material_override else mi.get_active_material(s)
+			if m is BaseMaterial3D:
+				var bm := m as BaseMaterial3D
+				var tex := bm.albedo_texture
+				info.append([bm.albedo_color, tex.resource_path if tex else "", bm.emission_enabled, bm.emission if bm.emission_enabled else Color.BLACK])
+			elif m is ShaderMaterial:
+				info.append((m as ShaderMaterial).shader.resource_path if (m as ShaderMaterial).shader else "")
+		h.update(var_to_bytes(info))
+	return h.finish().hex_encode()
+
+
 func _cuire_gi() -> void:
 	if DisplayServer.get_name() == "headless" or int(_reg().get_v("qualite")) == 0:
 		return
+	var maillages := _maillages_gi()
+	DirAccess.make_dir_recursive_absolute(CACHE + "gi")
+	var relues := 0
+	var cuites := 0
+	var i := 0
 	for b in zones_gi:
 		var gi := VoxelGI.new()
 		gi.name = "VoxelGI_%d" % _gi.size()
@@ -705,24 +958,60 @@ func _cuire_gi() -> void:
 		gi.subdiv = VoxelGI.SUBDIV_128 if max(b.size.x, b.size.z) > 35.0 else VoxelGI.SUBDIV_64
 		add_child(gi)
 		gi.global_position = b.get_center()
-		var d := VoxelGIData.new()
-		d.energy = rendu.gi_energie
-		d.propagation = 0.75
-		d.bias = 1.5
-		d.normal_bias = 0.0
-		d.dynamic_range = 4.0
-		d.interior = true
-		d.use_two_bounces = true
-		gi.data = d
-		gi.bake(self)
-		gi.data.energy = d.energy
-		gi.data.interior = true
-		gi.data.use_two_bounces = true
-		gi.data.propagation = d.propagation
+		var prefixe := "n%d_z%d_" % [numero, i]
+		var cle := prefixe + _cle_gi(AABB(gi.global_position - gi.size / 2.0, gi.size), gi.subdiv, maillages)
+		var chemins := [CACHE + "gi/" + cle + ".res", CACHE_LIVRE + "gi/" + cle + ".res"]
+		var d: VoxelGIData = null
+		for c in chemins:
+			if ResourceLoader.exists(c):
+				d = ResourceLoader.load(c, "VoxelGIData", ResourceLoader.CACHE_MODE_IGNORE) as VoxelGIData
+				if d:
+					break
+		if d:
+			relues += 1
+			gi.data = d
+		else:
+			cuites += 1
+			d = VoxelGIData.new()
+			gi.data = d
+			_regler_gi(d)
+			gi.bake(self)
+			_regler_gi(gi.data)
+			_nettoyer_cache_gi(prefixe)
+			ResourceSaver.save(gi.data, chemins[0], ResourceSaver.FLAG_COMPRESS)
+			if _ecrire_cache_livre():
+				_nettoyer_cache_gi(prefixe, CACHE_LIVRE + "gi")
+				DirAccess.make_dir_recursive_absolute(CACHE_LIVRE + "gi")
+				ResourceSaver.save(gi.data, chemins[1], ResourceSaver.FLAG_COMPRESS)
+		_regler_gi(gi.data)
 		_gi.append(gi)
+		i += 1
+		_avancer(0.45 + 0.4 * i / float(zones_gi.size()))
+		await _image()
+	_info_gi = "%d zones relues du cache, %d cuites, %d maillages voxélisés" % [relues, cuites, maillages.size()]
 	_reg().change.connect(func() -> void:
 		for g in _gi:
 			g.visible = int(_reg().get_v("qualite")) >= 1)
+
+
+func _regler_gi(d: VoxelGIData) -> void:
+	d.energy = rendu.gi_energie
+	d.propagation = 0.75
+	d.bias = 1.5
+	d.normal_bias = 0.0
+	d.dynamic_range = 4.0
+	d.interior = true
+	d.use_two_bounces = true
+
+
+## Efface les anciennes cuissons d'une zone (géométrie changée) : le cache ne grossit pas.
+func _nettoyer_cache_gi(prefixe: String, dossier := CACHE + "gi") -> void:
+	var dir := DirAccess.open(dossier)
+	if dir == null:
+		return
+	for f in dir.get_files():
+		if f.begins_with(prefixe):
+			dir.remove(f)
 
 
 func _cuire_nav() -> void:
@@ -855,8 +1144,19 @@ func _recharger_point() -> void:
 		jeu.score.morts_joueur = morts
 	else:
 		jeu.joueur_mort()
+	# les gardes sont recréés : on le fait derrière un rideau noir, l'à-coup ne se voit pas
+	var rideau: EcranChargement = null
+	if not _synchrone:
+		rideau = EcranChargement.new()
+		add_child(rideau)
+		rideau.rideau()
+		await _image()
 	_restaurer(jeu.point_controle)
 	_noter("rechargement au point « %s »" % str(jeu.point_controle.get("id", "?")))
+	if rideau:
+		await _image()
+		await _image()
+		rideau.fermer(0.5)
 	if mode == "jeu":
 		joueur.pilote_auto = false
 		if not ecrans.ouvert():
@@ -997,6 +1297,8 @@ func placer_joueur(pos: Vector3, lacet_deg: float, tangage_deg := -4.0) -> void:
 
 func _photo() -> void:
 	var c: Dictionary = cadrages().get(vue, {})
+	if c.is_empty() and vue.begins_with("pos="):
+		c = _cadrage_libre(vue)
 	if c.is_empty():
 		if _une_fois("inconnu"):
 			push_error("cadrage inconnu : " + vue + " (connus : " + ", ".join(cadrages().keys()) + ")")
@@ -1012,8 +1314,53 @@ func _photo() -> void:
 		viser_vers(c["regard"], 4.0)
 	if c.has("chaque"):
 		(c["chaque"] as Callable).call()
-	if t >= float(c.get("attente", 3.0)) and _une_fois("capture"):
-		_capturer()
+	# minuterie qui tourne aussi jeu en pause : la capture d'un écran de lecture (qui met en pause)
+	# se fait quand même à l'heure
+	if _une_fois("minuterie_capture"):
+		get_tree().create_timer(maxf(0.1, float(c.get("attente", 3.0)) - t), true).timeout.connect(func() -> void:
+			if _une_fois("capture"):
+				_capturer())
+
+
+## Cadrage donné en argument : « pos=x,y,z:regard=x,y,z[:attente=s] » (contrôles ponctuels).
+static func _cadrage_libre(v: String) -> Dictionary:
+	var c := {"attente": 3.5}
+	for morceau in v.split(":"):
+		var kv := morceau.split("=")
+		if kv.size() != 2:
+			continue
+		var n := kv[1].split_floats(",")
+		if kv[0] == "attente":
+			c["attente"] = float(kv[1])
+		elif n.size() == 3:
+			c[kv[0]] = Vector3(n[0], n[1], n[2])
+	return c if c.has("pos") else {}
+
+
+## Mode « perf <q> menus » : ouvre et ferme pause, options, liste et lecture de document (à-coups).
+func _tester_menus() -> void:
+	var attendre := func(s: float) -> void:
+		await get_tree().create_timer(s, true).timeout
+	await attendre.call(2.5)
+	_noter("menus : pause")
+	ecrans.ouvrir_pause()
+	await attendre.call(0.6)
+	_noter("menus : options")
+	ecrans.ouvrir_options()
+	await attendre.call(0.6)
+	ecrans.fermer_pause()
+	await attendre.call(0.6)
+	_noter("menus : documents")
+	ecrans.liste_documents()
+	await attendre.call(0.6)
+	ecrans.fermer_liste()
+	await attendre.call(0.6)
+	_noter("menus : lecture")
+	if not documents.is_empty():
+		ecrans.lire(tr(documents[0].cle_titre), tr(documents[0].cle_texte))
+	await attendre.call(1.5)
+	ecrans.fermer_lecture()
+	_noter("menus : fin")
 
 
 func _capturer() -> void:

@@ -12,6 +12,8 @@ extends Node3D
 ## Panne : "aucune", "gresille" (sauts de temps en temps), "morte" (presque toujours éteinte, amorçages ratés).
 
 const MODELES := "res://assets/decor/models/%s/%s.gltf"
+## calque de rendu des pièces d'une source (ampoule, douille, fil) exclues de sa propre lumière
+const CALQUE_SOURCE := 1 << 18
 
 @export var type := "neon"
 @export var panne := "aucune"
@@ -51,6 +53,14 @@ func _ready() -> void:
 		"securite_rouge": _securite(Color(1.0, 0.08, 0.04))
 		"sodium": _sodium()
 		_: push_warning("Lampe : type inconnu " + type)
+	# les pièces de la lampe (ampoule, douille, fil, cage, tube) ne reçoivent pas SA propre lumière :
+	# à quelques centimètres de la source l'éclairement est énorme, elles brûlaient en blanc une large
+	# tache de l'image et l'exposition auto (moyenne de l'image) noircissait toute la pièce
+	for mi in find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = CALQUE_SOURCE
+	for l in [lumiere, appoint]:
+		if l:
+			(l as Light3D).light_cull_mask = 0xFFFFF & ~CALQUE_SOURCE
 	if lumiere:
 		_base_lumiere = lumiere.light_energy
 	if appoint:
@@ -283,22 +293,48 @@ func _process(delta: float) -> void:
 		_:
 			# léger battement du tube (à peine perceptible)
 			e = 1.0 - 0.025 * (0.5 + 0.5 * sin(_t * 7.0 + _phase))
+	_eblouissement()
 	_appliquer(e)
 	if _pendule:
 		var a := 2.2 * sin(_t * 1.9 + _phase) + 0.8 * sin(_t * 3.3)
 		_pendule.rotation_degrees = Vector3(a, 0, a * 0.6)
 
 
+## Source vue de près : l'exposition automatique de Godot fait la MOYENNE de la luminance de l'image,
+## si bien qu'une ampoule nue (émission très forte) qui grossit à l'écran noircit toute la pièce.
+## L'aire apparente de la source croît comme 1/d² : on baisse l'émission de la partie visible (verre)
+## et de son halo dans la brume dans la même proportion sous DISTANCE_EBLOUISSEMENT. La source reste
+## brûlée (blanche) à l'image, mais son poids dans la mesure d'exposition ne grandit plus.
+## La lumière qu'elle projette sur la pièce, elle, ne change pas.
+const DISTANCE_EBLOUISSEMENT := {"ampoule": 4.0, "securite_verte": 1.5, "securite_rouge": 1.5, "sodium": 3.0, "neon": 2.0}
+var _facteur_source := 1.0
+var _fog_base := -1.0
+
+
+func _eblouissement() -> void:
+	var vp := get_viewport()
+	var cam := vp.get_camera_3d() if vp else null
+	var d0: float = DISTANCE_EBLOUISSEMENT.get(type, 0.0)
+	if cam == null or d0 <= 0.0:
+		_facteur_source = 1.0
+		return
+	var p := lumiere.global_position if lumiere else global_position
+	var d := cam.global_position.distance_to(p)
+	_facteur_source = clampf((d / d0) * (d / d0), 0.03, 1.0)
+
 func _appliquer(e: float) -> void:
 	_etat = e
 	if lumiere:
 		lumiere.light_energy = _base_lumiere * e
 		lumiere.visible = e > 0.01
+		if _fog_base < 0.0:
+			_fog_base = lumiere.light_volumetric_fog_energy
+		lumiere.light_volumetric_fog_energy = _fog_base * lerpf(0.35, 1.0, _facteur_source)
 	if appoint:
 		appoint.light_energy = _base_appoint * e
 		appoint.visible = e > 0.01
 	for m in _emissif:
-		m.emission_energy_multiplier = _energie_emissive * max(e, 0.004)
+		m.emission_energy_multiplier = _energie_emissive * _facteur_source * max(e, 0.004)
 	if _bourdon:
 		_bourdon.volume_db = _volume_bourdon + (0.0 if e > 0.3 else -12.0)
 

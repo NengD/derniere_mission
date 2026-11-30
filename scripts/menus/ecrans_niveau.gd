@@ -275,6 +275,42 @@ func en_pause() -> bool:
 	return _pause.visible
 
 
+func ouvrir_options() -> void:
+	if not _pause.visible:
+		ouvrir_pause()
+	_options.visible = true
+	(_pause.get_child(1).get_child(0) as Control).visible = false
+
+
+## Préchauffage (sous l'écran de chargement) : chaque écran est dessiné une image avec des textes
+## représentatifs, pour rastériser les glyphes des polices et compiler les styles avant le jeu.
+## Ni pause ni signal. `textes` : textes des documents du niveau (déjà traduits).
+func prechauffer(textes: Array) -> void:
+	var tous := "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789 àâäçéèêëîïôöùûüÿœæ ÀÂÇÉÈÊÎÔÙÛŒ ¿¡ñÑáíóú «»…’'\"-–—:;,.!?/()%#@"
+	_lecture_titre.text = tous
+	_lecture_texte.text = tous + "\n" + "\n".join(textes)
+	_mort_titre.text = tous
+	_mort_texte.text = tous
+	_notif.text = tous
+	_notif.modulate.a = 0.01
+	if _docs.is_empty():
+		_liste_boite.add_child(StyleMenus.texte(tous, 24))
+	for c in [_pause, _lecture, _liste, _mort, _fin]:
+		(c as Control).visible = true
+	_options.visible = true
+
+
+func fin_prechauffage() -> void:
+	for c in [_pause, _lecture, _liste, _mort, _fin]:
+		(c as Control).visible = false
+	_options.visible = false
+	(_pause.get_child(1).get_child(0) as Control).visible = true
+	_notif.text = ""
+	_notif.modulate.a = 0.0
+	for c in _liste_boite.get_children():
+		c.queue_free()
+
+
 # ================================================================ documents
 
 func ajouter_document(id: String, titre: String, texte: String) -> void:

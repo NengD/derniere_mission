@@ -52,3 +52,23 @@ Moteur : [Godot Engine](https://godotengine.org) (licence MIT). Modélisation : 
 | Textures « Container Side », « Rusty Corrugated Iron », « Old Linoleum Flooring 01 », « Asphalt 02 », « Plywood » | Poly Haven | CC0 | https://polyhaven.com/textures | niveau 1 : conteneurs, murs et toits du hangar et de la zone de tri, sol des bureaux de la douane, parking, palettes et comptoir (`assets/decor/tex/`) |
 | Modèles « Metal Office Desk », « Modern Arm Chair 01 », « Drawer Cabinet », « Clipboard », « Barrel 03 », « Covered Car », « Concrete Road Barrier 02 », « Industrial Storage Cart », « Plastic Crate 02 » | Poly Haven | CC0 | https://polyhaven.com/models | niveau 1 : bureaux de la douane, bordereau (porte-bloc), fûts, voitures bâchées et blocs de béton du parking, chariots et caisses (`assets/decor/models/`) |
 | Niveau 1 (plan, construction en code, berline, tapis roulants, palettes, conteneurs), radio de Faucon, documents, menus et écrans | Créés pour ce projet (Claude, `scripts/niveau/`, `scripts/menus/`) | Code MIT (licence du dépôt), textes tous droits réservés | — | niveau 1, écran-titre, pause, options, score |
+
+## Voix
+
+Cris d'alerte des gardes (espagnol), aperçus « hq » des fiches Freesound, convertis en WAV mono 44,1 kHz par `tools/blender/prepare_voix.py` (rognage, normalisation, fondus). Bruts dans `_sources/sons/voix/` (non publiés).
+
+| Ressource | Auteur | Licence | Lien | Usage |
+|---|---|---|---|---|
+| « 15-GritoCuidado.wav » (« ¡Cuidado! » crié, voix d'homme) | ureuchiha (Freesound) | CC0 | https://freesound.org/s/471720/ | `assets/sons/alerte_cuidado.wav` : premier garde qui repère le joueur |
+| « Vamos.wav » (« ¡Vamos! », voix d'homme) | eZZin (Freesound) | CC0 | https://freesound.org/s/585662/ | `assets/sons/alerte_vamos.wav` : réponse d'un garde voisin |
+
+## Décor du niveau 1 (fret)
+
+| Ressource | Auteur | Licence | Lien | Usage |
+|---|---|---|---|---|
+| « Forklift » | Arsen Ismailov (fdgasd7, Sketchfab) | CC-BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/forklift-bdb03db7036e436286f4e2fd34c02a89 | chariot élévateur (`assets/decor/models/chariot_elevateur/`, remis à l'échelle, textures réduites à 2K par `tools/blender/build_fret.py`) |
+| « Pallet Jack » | FFeller (Sketchfab) | CC-BY 4.0 (http://creativecommons.org/licenses/by/4.0/) | https://sketchfab.com/3d-models/pallet-jack-eccf1ee2e5d64743a7b4be69acfc734f | transpalette (`assets/decor/models/transpalette/`, remis à l'échelle, textures 1K) |
+| Modèles « Binder Notebook », « Desk Lamp Arm 01 », « Wall Clock », « Vintage Stapler », « Old Tyre », « Metal Jerrycan », « Tool Cart », « Metal Toolbox », « Ladder Sectioned 01 », « Wooden Crate 02 », « Worn Metal Rack » | Poly Haven | CC0 | https://polyhaven.com/models | bureaux de la douane, hangar, zone de tri, parking (`assets/decor/models/`) |
+| Texture « Hessian 230 » | Poly Haven | CC0 | https://polyhaven.com/a/hessian_230 | toile des sacs et bâches des conteneurs aériens (`assets/decor/tex/hessian_230/`) |
+| Conteneur maritime 20 pieds, conteneur aérien LD3, palette Europe, rayonnage à palettes, barrière, big bag, sac postal, filet de fret, chariot à colis, téléphone, tasse, cendrier, tampon, écran cathodique, clavier | Créés pour ce projet (Claude, `tools/blender/build_fret.py`) | Libre de droits | — | `assets/decor/models/` (matériaux posés par `scripts/decor/kit_fret.gd`) |
+| Panneaux et marquages en espagnol (PELIGRO, ZONA DE CARGA, SALIDA, ADUANA, PROHIBIDO FUMAR, chaleco, 10 km/h, quais), étiquettes de colis, plaque de conteneur aérien, marquages de conteneur, écran du terminal | Créés pour ce projet (Claude, `tools/make_panneaux_fret.py` ; textes et codes fictifs, aucune marque réelle ; polices système seulement pour peindre, non distribuées) | Libre de droits | — | `assets/decor/gen/fret/` |

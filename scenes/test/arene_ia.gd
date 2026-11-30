@@ -5,6 +5,7 @@ extends Node3D
 ##   godot --path . res://scenes/test/arene_ia.tscn                   (scénario en boucle)
 ##   … -- video        (15 s puis quitte ; avec --write-movie x.avi --fixed-fps 30)
 ##   … -- perf         (6 gardes actifs, 12 s, résultat dans logs/ia_perf.txt)
+##   … -- sol <png>    (garde touché à la jambe qui tire assis : capture au 2e tir, vue de côté)
 
 const DUREE_VIDEO := 15.0
 const CACHETTE := Vector3(-6.0, 0.0, 2.0)
@@ -32,6 +33,9 @@ func _ready() -> void:
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_fantome()
+	if mode == "sol":
+		_mode_sol()
+		return
 	_ajouter_garde("garde_2", Vector3(4.0, 0, -3.0), -PI / 2, [])
 	_ajouter_garde("garde_1", Vector3(1.0, 0, 3.5), PI / 2, [Vector3(1.0, 0, 3.5), Vector3(6.0, 0, 3.5), Vector3(6.0, 0, 6.0)])
 	_ajouter_garde("garde_3", Vector3(0.0, 0, -7.0), PI / 2, [Vector3(0.0, 0, -7.0), Vector3(6.5, 0, -7.0)])
@@ -39,12 +43,13 @@ func _ready() -> void:
 		_ajouter_garde("garde_4", Vector3(7.0, 0, -1.0), -PI / 2, [])
 		_ajouter_garde("garde_1", Vector3(8.5, 0, -4.0), PI, [Vector3(8.5, 0, -4.0), Vector3(8.5, 0, 5.0)])
 		_ajouter_garde("garde_3", Vector3(-1.0, 0, 6.5), PI, [Vector3(-1.0, 0, 6.5), Vector3(4.0, 0, 6.5)])
+		_trait(Vector3(0, 0.5, 0), Vector3(0.5, 0.5, 0))   # traçante de l'arène compilée d'avance (outil, pas le jeu)
 		perf = MesurePerf.new()
 		perf.fichier = "res://logs/ia_perf.txt"
 		perf.etiquette = "arene_ia 6 gardes"
 		add_child(perf)
 		if OS.has_environment("TRACE_IMAGES"):
-			add_child(load("res://scripts/test/trace_images.gd").new())
+			add_child(load("res://scenes/test/trace_ia.gd").new())
 
 
 func _environnement() -> void:
@@ -146,10 +151,11 @@ func _ajouter_garde(variante: String, pos: Vector3, rot: float, ronde: Array) ->
 	var ia := IaGarde.equiper(g, ronde)
 	ia.a_tire.connect(_trait)
 	var nom := "%s#%d" % [variante, gardes.size()]
+	# print_verbose : un print() par changement de phase coûtait jusqu'à 250 ms (console Windows)
 	ia.phase_changee.connect(func(a: int, n: int) -> void:
-		print("t=%5.2f  %s  %s -> %s  [%s]" % [t, nom, a, n, ia.chemin]))
+		print_verbose("t=%5.2f  %s  %s -> %s  [%s]" % [t, nom, a, n, ia.chemin]))
 	g.touche.connect(func(_g, zone: int, deg: float, r: int) -> void:
-		print("t=%5.2f  %s  touché zone %d (%.0f) réaction %d" % [t, nom, zone, deg, r]))
+		print_verbose("t=%5.2f  %s  touché zone %d (%.0f) réaction %d" % [t, nom, zone, deg, r]))
 	gardes.append(g)
 	ias.append(ia)
 	if mode == "perf":
@@ -223,10 +229,39 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 
 
+var _sol_tirs := 0
+
+
+func _mode_sol() -> void:
+	fantome.global_position = Vector3(-6.0, 0, -3.6)
+	fantome.aller(Vector3(-6.0, 0, -3.6))
+	_ajouter_garde("garde_2", Vector3(0.5, 0, -2.2), -PI / 2 - 0.25, [])
+	var g := gardes[0]
+	var cam := get_viewport().get_camera_3d()
+	cam.fov = 40.0
+	cam.global_position = Vector3(1.0, 1.0, 1.2)
+	cam.look_at(Vector3(-0.4, 0.5, -2.4))
+	(etiquettes[g] as Node).queue_free()
+	etiquettes.erase(g)
+	await get_tree().create_timer(1.0).timeout
+	(fantome as FantomeIa).tirer_sur(g, "thigh_l")
+	ias[0].a_tire.connect(func(_a, _b) -> void:
+		_sol_tirs += 1
+		if _sol_tirs == 2:
+			await RenderingServer.frame_post_draw
+			var img := get_viewport().get_texture().get_image()
+			var sortie := OS.get_cmdline_user_args()[1] if OS.get_cmdline_user_args().size() > 1 else "res://captures/ia/sol.png"
+			img.save_png(sortie)
+			print("CAPTURE ", sortie, " t=%.2f" % t)
+			get_tree().quit())
+	await get_tree().create_timer(15.0).timeout
+	get_tree().quit()
+
+
 ## Script du fantôme : se montre, tire (une balle dans la jambe d'un garde en vue), se cache.
 func _scenario() -> void:
 	var f := fantome as FantomeIa
-	if f == null:
+	if f == null or mode == "sol":
 		return
 	var tt := fmod(t, 30.0) if mode == "" else t
 	if mode == "perf":

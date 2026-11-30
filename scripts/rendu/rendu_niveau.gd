@@ -23,6 +23,8 @@ extends Node3D
 ## sans relever les noirs (l'ambiance reste presque nulle) ; les silhouettes se lisent sur les
 ## fonds éclairés (contre-jours) et dans la brume autour des sources.
 @export var gain_max := 1600.0                    ## sensibilité maximale de l'exposition auto
+## plancher de l'exposition auto : une source vue de face ne peut pas noircir toute la pièce
+@export var sensibilite_min := 80.0
 @export var gi_energie := 1.35                    ## rebond VoxelGI (remplit sans déboucher les noirs)
 
 var environnement: Environment
@@ -88,7 +90,7 @@ func _ready() -> void:
 	attributs.auto_exposure_enabled = true
 	attributs.auto_exposure_scale = _echelle_expo
 	attributs.auto_exposure_speed = 1.1
-	attributs.auto_exposure_min_sensitivity = 40.0
+	attributs.auto_exposure_min_sensitivity = sensibilite_min
 	attributs.auto_exposure_max_sensitivity = gain_max
 	attributs.dof_blur_far_enabled = false
 	attributs.dof_blur_near_enabled = false

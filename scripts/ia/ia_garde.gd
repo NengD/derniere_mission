@@ -46,12 +46,20 @@ const V_RAMPER := 0.35
 const ARRIVEE := 0.45
 
 static var _couverts_pris := {}    # Vector3i → IaGarde
-static var _lumieres: Array = []
-static var _t_lumieres := -10000
+static var _lumieres: Array = []        # lampes de la scène (suivies par node_added / node_removed)
+static var _arbre_lumieres: SceneTree
 static var _douilles: Array = []
 static var _mesh_douille: CylinderMesh
 static var _forme_douille: CylinderShape3D
 static var _mats_flash: Array = []
+## mise au point des à-coups (scenes/test/trace_ia.gd) : temps passé (µs) par poste depuis la dernière image
+static var profil := false
+static var prof := {}
+
+
+static func _p(cle: String, t0: int) -> void:
+	if profil:
+		prof[cle] = int(prof.get(cle, 0)) + Time.get_ticks_usec() - t0
 
 @export var patrouille: Array[Vector3] = []
 ## affiche le chemin de l'arbre dans `chemin` (mise au point)
@@ -96,6 +104,8 @@ var _fouille_t := 0.0
 var _couvert_sol := Vector3.INF
 var _sol_cherche := false
 var _t_ramper := 0.0
+var _t_au_sol := 0.0               # temps passé à terre (le premier tir attend qu'il se soit redressé)
+var _biais_dir := Vector2.RIGHT    # sens du décalage des premières balles de l'engagement
 var _flash: OmniLight3D
 var _flamme: MeshInstance3D
 var _flash_images := 0
@@ -158,19 +168,57 @@ func _ready() -> void:
 	_pret = true
 
 
-## Effets du tir affichés une fois sous le sol (compilation des matériaux avant le premier vrai tir).
+## Préchargement des sons et préchauffage des effets (une fois par scène) : flamme, lumière de tir,
+## douille et sang affichés quelques images DEVANT la caméra, en tout petit, pour que les pipelines
+## soient compilés au chargement et non au premier coup de feu (placés sous le sol, ils étaient
+## éliminés par le découpage de la caméra et ne compilaient rien).
 func _prechauffer() -> void:
 	_preparer_fx()
-	var sous := corps.global_position + Vector3.DOWN * 30.0
-	_flash.global_position = sous
-	_flamme.global_position = sous
-	_flash.visible = true
-	_flamme.material_override = _mats_flash[0]
-	_flamme.visible = true
-	_flash_images = 3
-	_douille(Transform3D(Basis(), sous))
-	for n in ["tir_garde_1", "tir_garde_2", "tir_garde_loin_1", "tir_garde_loin_2", "impact_beton_1", "impact_beton_2", "impact_beton_3", "chargeur_sortie", "chargeur_entree", "culasse"]:
+	for n in SONS_IA:
 		_flux(n)
+	for n in SONS_ALERTE:
+		_flux(n)
+	CorpsGarde.precharger_sons()
+	var scene := get_tree().current_scene
+	if scene == null or _scene_prechauffee == scene:
+		return
+	_scene_prechauffee = scene
+	_prechauffer_devant_camera()
+
+
+func _prechauffer_devant_camera() -> void:
+	var cam: Camera3D = null
+	for i in 30:
+		cam = get_viewport().get_camera_3d() if is_inside_tree() else null
+		if cam != null:
+			break
+		await get_tree().process_frame
+	if cam == null or not is_instance_valid(corps):
+		return
+	var support := Node3D.new()
+	support.name = "PrechauffageIa"
+	cam.add_child(support)
+	support.position = Vector3(0, 0, -0.8)
+	support.scale = Vector3.ONE * 0.02
+	for m in _mats_flash:
+		var mi := MeshInstance3D.new()
+		mi.mesh = _flamme.mesh
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		support.add_child(mi)
+	var md := MeshInstance3D.new()
+	md.mesh = _mesh_douille
+	md.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	support.add_child(md)
+	var l := OmniLight3D.new()
+	l.light_energy = 0.001
+	l.omni_range = 0.05
+	support.add_child(l)
+	FxSang.prechauffer(cam, cam.global_position - cam.global_basis.z * 0.8)
+	for i in 4:
+		await get_tree().process_frame
+	if is_instance_valid(support):
+		support.queue_free()
 
 
 # ---------------------------------------------------------------- arbre
@@ -203,6 +251,12 @@ func _construire_arbre() -> BT.Noeud:
 func _physics_process(delta: float) -> void:
 	if not _pret or not is_instance_valid(corps):
 		return
+	var t0 := Time.get_ticks_usec()
+	_traiter(delta)
+	_p("ia", t0)
+
+
+func _traiter(delta: float) -> void:
 	if _flash_images > 0 and _flash != null:
 		_flash_images -= 1
 		if _flash_images == 0:
@@ -211,34 +265,45 @@ func _physics_process(delta: float) -> void:
 	if not corps.vivant:
 		return
 	_t_sonne = max(0.0, _t_sonne - delta)
+	_t_au_sol = _t_au_sol + delta if corps.a_terre else 0.0
 	_t_tir = max(0.0, _t_tir - delta)
 	_t_comm = max(0.0, _t_comm - delta)
 	_t_cherche_couvert = max(0.0, _t_cherche_couvert - delta)
 	_t_perception -= delta
 	if _t_perception <= 0.0:
+		var t1 := Time.get_ticks_usec()
 		_percevoir(PERIODE_PERCEPTION - _t_perception)
+		_p("vue", t1)
 		_t_perception += PERIODE_PERCEPTION
 	if _rech_t >= 0.0:
 		_avancer_recharge(delta)
 	if etat.voit:
 		_t_visee += delta
+	var t2 := Time.get_ticks_usec()
 	arbre.tick(bb, delta)
+	_p("arbre", t2)
 	var racine: String = bb.get("_chemin_racine", "")
 	chemin = racine + ("/" + str(bb.get("_chemin_tactique", "")) if racine == "combat" else "/" + str(bb.get("_chemin_sol", "")) if racine == "au_sol" else "")
 	if etat.phase != _phase_prec:
 		var ancienne := _phase_prec
 		_phase_prec = etat.phase
+		var t3 := Time.get_ticks_usec()
 		_sur_changement_phase(ancienne, etat.phase)
+		_p("phase", t3)
+		t3 = Time.get_ticks_usec()
 		phase_changee.emit(ancienne, etat.phase)
+		_p("signal_phase", t3)
 
 
 func _sur_changement_phase(ancienne: int, nouvelle: int) -> void:
 	if nouvelle == EtatGarde.Phase.COMBAT:
-		# alerte des voisins (pas de voix inventée : le cri reste silencieux pour l'instant)
+		# cri d'alerte (un par vague) puis alerte des voisins
 		if ancienne != EtatGarde.Phase.COMBAT:
+			_crier()
 			_prevenir_voisins()
 		_t_reaction = EtatGarde.temps_reaction(_rng.randf(), etat.surpris)
 		_t_visee = 0.0
+		_nouvel_engagement()
 		_t_cherche_couvert = 0.0
 	elif nouvelle == EtatGarde.Phase.RECHERCHE:
 		_fouille_points.clear()
@@ -301,6 +366,7 @@ func _percevoir(dt: float) -> void:
 		_t_reaction = max(_t_reaction, EtatGarde.temps_reaction(_rng.randf(), false) * (0.6 if _t_perdu < 1.5 else 1.0))
 		if _t_perdu > 1.5:
 			_t_visee = 0.0
+			_nouvel_engagement()
 		_t_perdu = 0.0
 	elif not etat.voit:
 		_t_perdu += dt
@@ -315,10 +381,7 @@ func _ligne_libre(a: Vector3, b: Vector3) -> bool:
 
 ## Lumière (0..1) au point : ambiance de la scène (méta « lumiere_ambiante », 0,25 par défaut) + lampes.
 func _lumiere(p: Vector3) -> float:
-	var maintenant := Time.get_ticks_msec()
-	if maintenant - _t_lumieres > 3000:
-		_t_lumieres = maintenant
-		_lumieres = get_tree().root.find_children("*", "Light3D", true, false)
+	_suivre_lumieres(get_tree())
 	var scene := get_tree().current_scene
 	var l := float(scene.get_meta("lumiere_ambiante", 0.25)) if scene != null else 0.25
 	for n in _lumieres:
@@ -343,9 +406,37 @@ func _lumiere(p: Vector3) -> float:
 	return clamp(l, 0.0, 1.0)
 
 
+## Liste des lampes : parcours complet de l'arbre UNE fois, puis suivi des ajouts / retraits
+## (l'ancien parcours toutes les 3 s coûtait plusieurs ms dans un niveau complet).
+static func _suivre_lumieres(arbre_scene: SceneTree) -> void:
+	if _arbre_lumieres == arbre_scene:
+		return
+	_arbre_lumieres = arbre_scene
+	_lumieres = arbre_scene.root.find_children("*", "Light3D", true, false)
+	arbre_scene.node_added.connect(func(n: Node) -> void:
+		if n is Light3D:
+			_lumieres.append(n))
+	arbre_scene.node_removed.connect(func(n: Node) -> void:
+		if n is Light3D:
+			_lumieres.erase(n))
+
+
 func _sur_tir_joueur(pos: Vector3, portee: float) -> void:
 	if _pret and corps.vivant and corps.global_position.distance_to(pos) <= portee:
 		etat.entendre(pos, 1.0)
+		# on lui tire dessus (ou tout près) : stress
+		if corps.global_position.distance_to(pos) < 14.0:
+			etat.stresser(EtatGarde.STRESS_TIR_PROCHE)
+
+
+## Nouvel engagement (combat qui commence, cible retrouvée après une longue perte) : les premières
+## balles repartent avec un décalage, surtout de côté, parfois trop bas.
+func _nouvel_engagement() -> void:
+	etat.balles_engagement = 0
+	var a := _rng.randf_range(-0.45, 0.45) + (PI if _rng.randf() < 0.5 else 0.0)
+	if _rng.randf() < 0.25:
+		a = -PI / 2 + _rng.randf_range(-0.4, 0.4)   # trop bas
+	_biais_dir = Vector2(cos(a), sin(a))
 
 
 func _sur_touche(_g: CorpsGarde, _zone: int, _degats: float, reaction: int) -> void:
@@ -362,8 +453,25 @@ func _sur_touche(_g: CorpsGarde, _zone: int, _degats: float, reaction: int) -> v
 
 func _sur_mort(_g: CorpsGarde) -> void:
 	_liberer_couvert()
+	# un camarade tombe à côté : les gardes proches sont secoués
+	for n in get_tree().get_nodes_in_group("ia_gardes"):
+		var ia := n as IaGarde
+		if ia != null and ia != self and ia._pret and ia.corps.vivant and ia.corps.global_position.distance_to(corps.global_position) < 15.0:
+			ia.etat.stresser(EtatGarde.STRESS_CAMARADE)
 	# la chute du corps s'entend tout près (les voisins viennent voir)
 	IaGarde.bruit(get_tree(), corps.global_position, 12.0, 0.9, self)
+
+
+## Cri d'alerte (voix 3D, bus « Voix ») : un seul par vague, pas à chaque garde en même temps.
+func _crier(nom := "alerte_cuidado", reponse := false) -> void:
+	if not corps.vivant or corps.a_terre:
+		return
+	var maintenant := Time.get_ticks_msec()
+	if not reponse and maintenant - _t_cri < int(T_VAGUE_CRI * 1000.0):
+		return
+	if not reponse:
+		_t_cri = maintenant
+	_son(nom, corps.yeux(), 2.0, _rng.randf_range(0.9, 1.06), "Voix")
 
 
 ## Prévient les gardes proches (portée de voix) de la position de la menace.
@@ -372,15 +480,20 @@ func _prevenir_voisins() -> void:
 	if not etat.connait_pos:
 		return
 	var pos := etat.derniere_pos
+	var repondant := Time.get_ticks_msec() - _t_cri < 300 and _rng.randf() < 0.55
 	for n in get_tree().get_nodes_in_group("ia_gardes"):
 		var ia := n as IaGarde
 		if ia == null or ia == self or not ia._pret or not ia.corps.vivant:
 			continue
 		if ia.corps.global_position.distance_to(corps.global_position) <= RAYON_COMM:
 			# un léger délai : le temps de crier et de comprendre
+			var reponse := repondant
+			repondant = false
 			get_tree().create_timer(_rng.randf_range(0.3, 0.8), false).timeout.connect(func() -> void:
 				if is_instance_valid(ia) and ia._pret:
-					ia.etat.alerter(pos))
+					ia.etat.alerter(pos)
+					if reponse:
+						ia._crier("alerte_vamos", true))
 
 
 # ---------------------------------------------------------------- conditions
@@ -548,27 +661,36 @@ func _a_approcher(_b, delta: float) -> int:
 
 func _a_tirer(_b, delta: float) -> int:
 	var vise := point_cible()
-	if not corps.a_terre:
+	var sol := corps.a_terre
+	if not sol:
 		corps.piloter(Vector3.ZERO, "Visee_Vivante")
-	var face := corps.tourner_vers(vise, delta, 260.0 if not corps.a_terre else 90.0)
+	else:
+		corps.viser_au_sol(vise, true)
+	# au sol, il pivote lentement sur les fesses ; le bras couvre ±35° (pas besoin d'être pile en face)
+	var face := corps.tourner_vers(vise, delta, 260.0 if not sol else 55.0)
+	if sol:
+		var d := vise - corps.global_position
+		face = rad_to_deg(absf(Vector2(corps.avant().x, corps.avant().z).angle_to(Vector2(d.x, d.z)))) < 35.0
 	if _au_couvert:
 		_sorti_t += delta
 	if _t_reaction > 0.0:
 		_t_reaction -= delta
 		return BT.Etat.EN_COURS
+	if sol and (_t_au_sol < EtatGarde.DELAI_SOL or not corps.arme_levee_au_sol()):
+		return BT.Etat.EN_COURS
 	if not face or _t_tir > 0.0:
 		return BT.Etat.EN_COURS
 	if _rafale <= 0:
-		_rafale = _rng.randi_range(RAFALE_MIN, RAFALE_MAX)
+		_rafale = _rng.randi_range(1, 2) if sol else _rng.randi_range(RAFALE_MIN, RAFALE_MAX)
 	if munitions <= 0:
 		_rafale = 0
 		return BT.Etat.SUCCES
 	tirer(vise)
 	_rafale -= 1
 	if _rafale > 0:
-		_t_tir = CADENCE * _rng.randf_range(0.85, 1.2)
+		_t_tir = CADENCE * _rng.randf_range(0.85, 1.2) * (EtatGarde.CADENCE_SOL if sol else 1.0)
 		return BT.Etat.EN_COURS
-	_t_tir = _rng.randf_range(PAUSE_RAFALE.x, PAUSE_RAFALE.y)
+	_t_tir = _rng.randf_range(PAUSE_RAFALE.x, PAUSE_RAFALE.y) * (1.8 if sol else 1.0)
 	# après une rafale depuis un couvert : on se rebaisse
 	if _au_couvert and _rng.randf() < 0.6:
 		_cache_t = _rng.randf_range(0.9, 2.0)
@@ -576,6 +698,8 @@ func _a_tirer(_b, delta: float) -> int:
 
 
 func _a_recharger(_b, _d) -> int:
+	if corps.a_terre:
+		corps.viser_au_sol(Vector3.INF, false)
 	if _rech_t < 0.0:
 		_rech_t = 0.0
 		_rech_sons = [[0.25, "chargeur_sortie"], [1.3, "chargeur_entree"], [1.85, "culasse"]]
@@ -595,6 +719,7 @@ func _avancer_recharge(delta: float) -> void:
 
 
 func _a_ramper(_b, delta: float) -> int:
+	corps.viser_au_sol(Vector3.INF, false)
 	_t_ramper += delta
 	var d := _couvert_sol - corps.global_position
 	d.y = 0.0
@@ -617,6 +742,8 @@ func _a_ramper(_b, delta: float) -> int:
 
 func _a_guetter_sol(_b, delta: float) -> int:
 	corps.ramper(Vector3.ZERO)
+	# arme pointée vers la dernière position connue de la menace
+	corps.viser_au_sol(etat.derniere_pos + Vector3.UP * 1.2, etat.connait_pos and _rech_t < 0.0)
 	if etat.connait_pos:
 		corps.tourner_vers(etat.derniere_pos, delta, 110.0)
 	return BT.Etat.EN_COURS
@@ -638,19 +765,23 @@ func _aller(pos: Vector3, vitesse: float, nom_anim: String, delta: float, regard
 		corps.piloter(Vector3.ZERO, "Visee_Vivante" if nom_anim == "Visee_Marche" else "Cmu_Attente")
 		return true
 	var prochain := pos
+	var t0 := Time.get_ticks_usec()
 	if _nav_ok():
 		if agent.target_position.distance_to(pos) > 0.3:
 			agent.target_position = pos
 		var p := agent.get_next_path_position()
 		if not agent.get_current_navigation_path().is_empty():
 			prochain = p
+	_p("nav", t0)
 	var d := prochain - ici
 	d.y = 0.0
 	if d.length() < 0.05:
 		d = reste
 	var v := d.normalized() * vitesse
 	var ref := {"Cmu_Course": 3.04, "Cmu_Marche": 1.23, "Cmu_Marche_Lente": 0.95, "Cmu_Marche_Prudente": 0.95, "Visee_Marche": 0.95}
+	t0 = Time.get_ticks_usec()
 	corps.piloter(v, nom_anim, vitesse / float(ref.get(nom_anim, vitesse)))
+	_p("anim", t0)
 	corps.tourner_vers(regard if regard != Vector3.INF else ici + v, delta, 360.0)
 	return false
 
@@ -741,9 +872,23 @@ func tirer(vise: Vector3) -> bool:
 	var r0 := espace.intersect_ray(q0)
 	if not r0.is_empty() and (EtatGarde.est_otage(r0["collider"]) or _est_garde(r0["collider"])):
 		return false
-	var bouge := cible is CharacterBody3D and (cible as CharacterBody3D).velocity.length() > 1.0
-	var ang := EtatGarde.dispersion(_t_visee, corps.bras_blesse["l"] or corps.bras_blesse["r"], corps.a_terre, bouge)
-	var base := Basis.looking_at(axe, Vector3.UP if abs(axe.y) < 0.98 else Vector3.RIGHT)
+	var dist := depart.distance_to(vise)
+	var v_cible := (cible as CharacterBody3D).velocity if cible is CharacterBody3D else Vector3.ZERO
+	v_cible.y = 0.0
+	var v_rad := v_cible.dot(axe)
+	var lat := v_cible - axe * v_rad
+	lat.y = 0.0
+	var ang := EtatGarde.dispersion(dist, lat.length(), v_rad, _lumiere(vise), etat.stress, _t_visee,
+			corps.bras_blesse["l"] or corps.bras_blesse["r"], corps.a_terre)
+	# visée en retard sur une cible qui passe de côté + décalage des premières balles de l'engagement
+	var droite := axe.cross(Vector3.UP).normalized() if abs(axe.y) < 0.98 else Vector3.RIGHT
+	var haut := droite.cross(axe).normalized()
+	var b_deg := EtatGarde.biais(etat.balles_engagement, etat.stress)
+	var decal := -lat.normalized() * EtatGarde.retard(lat.length()) if lat.length() > 0.05 else Vector3.ZERO
+	decal += (droite * _biais_dir.x + haut * _biais_dir.y) * tan(deg_to_rad(b_deg)) * dist
+	var axe_vise := (vise + decal - depart).normalized()
+	etat.balles_engagement += 1
+	var base := Basis.looking_at(axe_vise, Vector3.UP if abs(axe_vise.y) < 0.98 else Vector3.RIGHT)
 	var dir := Dispersion.direction(base, ang, _rng.randf(), _rng.randf())
 	var q := PhysicsRayQueryParameters3D.create(depart, depart + dir * PORTEE_TIR, masque, exclus)
 	q.collide_with_areas = true
@@ -792,6 +937,12 @@ func _receveur(col: Object) -> Object:
 
 
 func _effets_tir(bouche: Transform3D, dir: Vector3) -> void:
+	var t0 := Time.get_ticks_usec()
+	_effets_tir_(bouche, dir)
+	_p("fx", t0)
+
+
+func _effets_tir_(bouche: Transform3D, dir: Vector3) -> void:
 	corps.recul_tir()
 	var ecoute := corps.get_viewport().get_camera_3d()
 	var loin := ecoute != null and ecoute.global_position.distance_to(bouche.origin) > 25.0
@@ -800,9 +951,13 @@ func _effets_tir(bouche: Transform3D, dir: Vector3) -> void:
 	else:
 		_son("tir_garde_%d" % _rng.randi_range(1, 2), bouche.origin, 0.0, _rng.randf_range(0.96, 1.04))
 	_preparer_fx()
-	_flash.global_position = bouche.origin + dir * 0.05
+	# flamme dans l'axe du CANON (et non de la balle, qui part dispersée)
+	var axe_canon := -bouche.basis.z.normalized()
+	if axe_canon.dot(dir) < 0.5:
+		axe_canon = dir
+	_flash.global_position = bouche.origin + axe_canon * 0.05
 	_flash.visible = true
-	_flamme.global_position = bouche.origin + dir * 0.06
+	_flamme.global_position = bouche.origin + axe_canon * 0.07
 	_flamme.material_override = _mats_flash[_rng.randi() % _mats_flash.size()]
 	_flamme.visible = true
 	_flash_images = 2
@@ -810,6 +965,7 @@ func _effets_tir(bouche: Transform3D, dir: Vector3) -> void:
 
 
 func _preparer_fx() -> void:
+	_preparer_douille()
 	if _flash != null:
 		return
 	_flash = OmniLight3D.new()
@@ -818,7 +974,7 @@ func _preparer_fx() -> void:
 	_flash.omni_range = 5.0
 	_flash.shadow_enabled = false
 	_flash.visible = false
-	corps.get_parent().add_child(_flash)
+	corps.get_parent().add_child.call_deferred(_flash)
 	if _mats_flash.is_empty():
 		var tex := load("res://assets/fx/flash_canon.png") as Texture2D
 		for i in 4:
@@ -839,10 +995,10 @@ func _preparer_fx() -> void:
 	_flamme.mesh = quad
 	_flamme.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_flamme.visible = false
-	corps.get_parent().add_child(_flamme)
+	corps.get_parent().add_child.call_deferred(_flamme)
 
 
-func _douille(bouche: Transform3D) -> void:
+static func _preparer_douille() -> void:
 	if _mesh_douille == null:
 		_mesh_douille = CylinderMesh.new()
 		_mesh_douille.top_radius = 0.0046
@@ -858,32 +1014,45 @@ func _douille(bouche: Transform3D) -> void:
 		_forme_douille = CylinderShape3D.new()
 		_forme_douille.radius = 0.005
 		_forme_douille.height = 0.02
-	var rb := RigidBody3D.new()
-	rb.collision_layer = 0
-	rb.collision_mask = COUCHE_MONDE
-	rb.mass = 0.012
-	var mi := MeshInstance3D.new()
-	mi.mesh = _mesh_douille
-	rb.add_child(mi)
-	var cs := CollisionShape3D.new()
-	cs.shape = _forme_douille
-	rb.add_child(cs)
-	corps.get_parent().add_child(rb)
+
+
+## Douille éjectée : réserve de 40 douilles partagée par tous les gardes (la plus ancienne est
+## réutilisée) : plus de création de corps physique à chaque tir.
+func _douille(bouche: Transform3D) -> void:
+	_preparer_douille()
+	_douilles = _douilles.filter(func(d) -> bool: return is_instance_valid(d) and (d as Node).is_inside_tree())
+	var rb: RigidBody3D
+	if _douilles.size() >= 40:
+		rb = _douilles.pop_front()
+	else:
+		rb = RigidBody3D.new()
+		rb.collision_layer = 0
+		rb.collision_mask = COUCHE_MONDE
+		rb.mass = 0.012
+		var mi := MeshInstance3D.new()
+		mi.mesh = _mesh_douille
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		rb.add_child(mi)
+		var cs := CollisionShape3D.new()
+		cs.shape = _forme_douille
+		rb.add_child(cs)
+		corps.get_parent().add_child(rb)
 	var b := bouche.basis
 	rb.global_transform = Transform3D(b * Basis(Vector3.RIGHT, PI / 2), bouche.origin - b.z * -0.12 + b.y * 0.01)
+	rb.sleeping = false
 	rb.linear_velocity = b.x * _rng.randf_range(1.8, 2.8) + b.y * _rng.randf_range(1.2, 2.0)
 	rb.angular_velocity = Vector3(_rng.randf_range(-25, 25), _rng.randf_range(-25, 25), _rng.randf_range(-25, 25))
 	_douilles.append(rb)
-	get_tree().create_timer(20.0, false).timeout.connect(func() -> void:
-		if is_instance_valid(rb):
-			rb.queue_free())
-	while _douilles.size() > 40:
-		var v = _douilles.pop_front()
-		if is_instance_valid(v):
-			v.queue_free()
 
 
 static var _sons := {}
+static var _scene_prechauffee: Node
+const SONS_IA := ["tir_garde_1", "tir_garde_2", "tir_garde_loin_1", "tir_garde_loin_2", "impact_beton_1", "impact_beton_2",
+		"impact_beton_3", "chargeur_sortie", "chargeur_entree", "culasse"]
+## cris d'alerte (voix CC0, voir CREDITS.md) : « ¡Cuidado! » à l'alerte, « ¡Vamos! » en réponse
+const SONS_ALERTE := ["alerte_cuidado", "alerte_vamos"]
+const T_VAGUE_CRI := 4.0           # s : un seul cri (et au plus une réponse) par vague d'alerte
+static var _t_cri := -100000
 
 
 static func _flux(nom: String) -> AudioStream:
@@ -892,10 +1061,12 @@ static func _flux(nom: String) -> AudioStream:
 	return _sons[nom]
 
 
-func _son(nom: String, pos: Vector3, volume := 0.0, hauteur := 1.0) -> void:
+func _son(nom: String, pos: Vector3, volume := 0.0, hauteur := 1.0, bus := "Effets") -> void:
+	var t0 := Time.get_ticks_usec()
 	var flux := _flux(nom)
 	if flux != null and has_node("/root/Audio"):
-		get_node("/root/Audio").son_3d(flux, pos, corps.get_parent(), volume, hauteur, "Effets", 70.0)
+		get_node("/root/Audio").son_3d(flux, pos, corps.get_parent(), volume, hauteur, bus, 70.0)
+	_p("son", t0)
 
 
 func _exit_tree() -> void:

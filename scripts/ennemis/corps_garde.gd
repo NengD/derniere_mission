@@ -41,6 +41,8 @@ var squelette: Skeleton3D
 var anim: AnimationPlayer
 var ragdoll: PhysicalBoneSimulator3D
 var blessure: BlessureGarde
+## posture assise de tir au sol (blessé à la jambe)
+var pose_sol: PoseTirSol
 var pistolet: Node3D
 var segments := {}
 var _hitboxes: Array = []
@@ -95,6 +97,8 @@ func _ready() -> void:
 	fc.axis = Vector3(0, 0, 1)
 	fc.sides = PackedStringArray(["r"] if arme else ["r", "l"])
 	squelette.add_child(fc)
+	pose_sol = PoseTirSol.new()
+	squelette.add_child(pose_sol)
 	blessure = BlessureGarde.new()
 	squelette.add_child(blessure)
 	ragdoll = RagdollGarde.construire(squelette, segments)
@@ -128,6 +132,9 @@ func _armer() -> void:
 	var cible := Transform3D(b, main.origin.lerp(milieu.origin, 0.55) + Vector3.DOWN * 0.035)
 	# l'attache n'est pas encore à jour : position relative à la main calculée à la main
 	pistolet.transform = main.affine_inverse() * cible
+	if pose_sol != null:
+		pose_sol.a_une_arme = true
+		pose_sol.arme_dans_main = pistolet.transform
 
 
 func jouer(nom: String, fondu := 0.25, vitesse_anim := 1.0) -> void:
@@ -165,6 +172,20 @@ func ramper(vitesse: Vector3) -> void:
 	if not vivant or not a_terre:
 		return
 	vitesse_marche = Vector3(vitesse.x, 0.0, vitesse.z)
+
+
+## Au sol : vise `point` (monde) ou baisse l'arme (`oui` faux).
+func viser_au_sol(point: Vector3, oui: bool) -> void:
+	if pose_sol == null:
+		return
+	if point != Vector3.INF:
+		pose_sol.cible = point
+	pose_sol.visee_cible = 1.0 if oui else 0.0
+
+
+## Le bras est-il levé et l'arme pointée (au sol) ? Le tir attend que le bras soit en place.
+func arme_levee_au_sol() -> bool:
+	return pose_sol != null and pose_sol.poids > 0.95 and pose_sol.visee > 0.9
 
 
 ## Tourne le corps (axe vertical) vers un point, au plus `deg_s` degrés par seconde.
@@ -262,7 +283,9 @@ func recevoir_tir(degats: float, os_ou_zone, point: Vector3, normale: Vector3, d
 	var dir := direction.normalized() if direction.length() > 0.01 else -global_basis.z
 	var os := _os_depuis(os_ou_zone, point)
 	var zone := zone_de(os_ou_zone if os == "" else os)
+	var t0 := Time.get_ticks_usec()
 	FxSang.impact(get_parent(), point, normale, dir, 1.4 if zone == Degats.Zone.TETE else 1.0)
+	IaGarde._p("sang", t0)
 	_son("impact_chair_%d" % _rng.randi_range(1, 3), point, -2.0)
 	if not vivant:
 		# corps déjà à terre : la balle le bouscule encore
@@ -331,7 +354,10 @@ func _chuter(os: String, dir: Vector3) -> void:
 	var arret := 0.85 + _rng.randf_range(-0.04, 0.04)
 	get_tree().create_timer(arret / 1.15, false).timeout.connect(func() -> void:
 		if vivant and is_instance_valid(anim):
-			anim.pause())
+			anim.pause()
+			# il se redresse sur une main et sort son arme vers la menace
+			if pose_sol != null:
+				pose_sol.poids_cible = 1.0)
 	(_capsule.shape as CapsuleShape3D).height = 1.0
 	_capsule.position.y = 0.5
 	_son("cri", global_position + Vector3.UP, -6.0, _rng.randf_range(0.9, 1.05))
@@ -349,6 +375,8 @@ func _douleur() -> void:
 func _mourir(os: String, point: Vector3, dir: Vector3, degats: float, tireur: Node) -> void:
 	vivant = false
 	_t_mort = 0.0
+	if pose_sol != null:
+		pose_sol.active = false
 	_capsule.set_deferred("disabled", true)
 	blessure.active = false
 	# élan : vitesse de chaque segment à l'instant de la mort (marche, sursaut, chute…)
@@ -444,6 +472,12 @@ func _lacher_arme(dir: Vector3) -> void:
 func _physics_process(delta: float) -> void:
 	if modele == null:
 		return
+	var t0 := Time.get_ticks_usec()
+	_traiter(delta)
+	IaGarde._p("corps", t0)
+
+
+func _traiter(delta: float) -> void:
 	if vivant:
 		if not is_on_floor():
 			velocity.y -= 9.8 * delta
@@ -516,8 +550,25 @@ func _placer_hitboxes(delta: float) -> void:
 		_prec[os] = t.origin
 
 
+static var _sons := {}
+const SONS_CORPS := ["impact_chair_1", "impact_chair_2", "impact_chair_3", "douleur_1", "douleur_2", "douleur_3",
+		"douleur_4", "cri", "chute_corps"]
+
+
+## Charge une fois les sons du corps (sinon lus sur le disque au premier impact : à-coup).
+static func precharger_sons() -> void:
+	for n in SONS_CORPS:
+		_flux(n)
+
+
+static func _flux(nom: String) -> AudioStream:
+	if not _sons.has(nom):
+		_sons[nom] = load(SONS + nom + ".wav") as AudioStream
+	return _sons[nom]
+
+
 func _son(nom: String, pos: Vector3, volume := 0.0, hauteur := 1.0) -> void:
-	var flux := load(SONS + nom + ".wav") as AudioStream
+	var flux := _flux(nom)
 	if flux != null and has_node("/root/Audio"):
 		get_node("/root/Audio").son_3d(flux, pos, get_parent(), volume, hauteur, "Effets", 40.0)
 

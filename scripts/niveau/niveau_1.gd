@@ -28,6 +28,7 @@ const PARKING := AABB(Vector3(0, 0, -124), Vector3(22, 3, 23.8))
 const VOITURE := Vector3(16.0, 0.0, -117.0)
 
 var voiture: ObjetInteractif
+var fret: KitFret                  ## objets de fret (conteneurs, palettes, rayonnages, bureaux, panneaux)
 var _sodium := Color(1.0, 0.55, 0.18)
 
 
@@ -84,12 +85,17 @@ func construire() -> void:
 		"ouvertures": [ouv("s", 10.0, 1.2, 2.2)], "reverb": "Rev_Exterieur", "ambiance": "amb_grillons", "ambiance_db": -12.0})
 
 	var t0 := Time.get_ticks_msec()
+	fret = KitFret.new()
+	fret.name = "Fret"
+	fret.niveau = self
+	decor.add_child(fret)
 	_hangar()
 	_couloirs()
 	_douane()
 	_tri()
 	_parking()
 	_gameplay()
+	fret.finir()
 	var t1 := Time.get_ticks_msec()
 	# habillage (après les meubles : il évite les zones occupées)
 	habiller(HANGAR, 101, {"gaine": 0, "cables": 1, "tuyaux": -1, "dechets": 1.3, "affiches": 4, "tags": 4, "flaques": 0,
@@ -128,27 +134,71 @@ func _habiller_exterieur(b: AABB, graine: int) -> void:
 func _hangar() -> void:
 	# conteneurs : celui de l'arrivée (ouvert vers le nord), piles, allées ; on lit le chemin vers la porte
 	# du nord-est grâce au projecteur au sodium qui l'éclaire
-	conteneur(Vector3(-8.0, 0, -5.0), 180.0, Color(0.55, 0.62, 0.72), true)
-	conteneur(Vector3(-4.6, 0, -5.0), 0.0, Color(0.75, 0.38, 0.28))
-	conteneur(Vector3(-4.6, 2.59, -5.0), 0.0, Color(0.5, 0.6, 0.5))
-	conteneur(Vector3(-10.4, 0, -13.5), 0.0, Color(0.42, 0.5, 0.62))
-	conteneur(Vector3(-10.4, 2.59, -13.5), 0.0, Color(0.8, 0.72, 0.6))
-	conteneur(Vector3(1.5, 0, -12.0), 90.0, Color(0.62, 0.32, 0.26))
-	conteneur(Vector3(8.5, 0, -6.0), 0.0, Color(0.48, 0.55, 0.45))
-	conteneur(Vector3(8.5, 2.59, -6.0), 0.0, Color(0.7, 0.42, 0.3))
-	conteneur(Vector3(-3.5, 0, -22.0), 90.0, Color(0.55, 0.55, 0.58))
-	conteneur(Vector3(9.5, 0, -18.0), 0.0, Color(0.68, 0.3, 0.24))
-	palette(Vector3(-6.4, 0, -11.5), 15.0, "cartons", 2)
-	palette(Vector3(3.8, 0, -16.5), -10.0, "cartons", 1)
-	palette(Vector3(5.2, 0, -25.5), 80.0, "caisses")
-	palette(Vector3(-8.5, 0, -25.0), 5.0, "cartons", 2)
-	palette(Vector3(-0.5, 0, -6.8), 30.0, "cartons", 1)
+	var f := fret
+	f.conteneur(Vector3(-8.0, 0, -5.0), 180.0, Color(0.55, 0.62, 0.72), true)
+	f.conteneur(Vector3(-4.6, 0, -5.0), 0.0, Color(0.75, 0.38, 0.28))
+	f.conteneur(Vector3(-4.6, 2.59, -5.0), 0.0, Color(0.5, 0.6, 0.5))
+	f.conteneur(Vector3(-10.4, 0, -13.5), 0.0, Color(0.42, 0.5, 0.62))
+	f.conteneur(Vector3(-10.4, 2.59, -13.5), 0.0, Color(0.8, 0.72, 0.6))
+	f.conteneur(Vector3(1.5, 0, -12.0), 90.0, Color(0.62, 0.32, 0.26))
+	f.conteneur(Vector3(8.5, 0, -6.0), 0.0, Color(0.48, 0.55, 0.45))
+	f.conteneur(Vector3(8.5, 2.59, -6.0), 0.0, Color(0.7, 0.42, 0.3))
+	f.conteneur(Vector3(-3.5, 0, -22.0), 90.0, Color(0.55, 0.55, 0.58))
+	f.conteneur(Vector3(9.5, 0, -18.0), 0.0, Color(0.68, 0.3, 0.24))
+	# palettes chargées (couverts bas) : cartons étiquetés filmés, filets, caisses
+	f.palette(Vector3(-6.4, 0, -11.5), 15.0, "cartons", 2)
+	f.palette(Vector3(3.8, 0, -16.5), -10.0, "filet", 1)
+	f.palette(Vector3(5.2, 0, -25.5), 80.0, "caisses")
+	f.palette(Vector3(-8.5, 0, -25.0), 5.0, "filet", 2)
+	f.palette(Vector3(-0.5, 0, -6.8), 30.0, "cartons", 1)
+	f.palette(Vector3(-7.9, 0, -26.3), 0.0, "vide")
 	modele("wooden_military_crate", Vector3(-1.2, 0, -26.5), 20.0)
 	modele("wooden_military_crate", Vector3(-1.9, 0, -27.4), 70.0)
+	modele("wooden_crate_02", Vector3(-0.4, 0, -27.6), 95.0)
 	modele("hand_truck", Vector3(6.2, 0, -14.0), 40.0, "", true, "metal")
 	modele("barrel_03", Vector3(11.2, 0, -26.0), 0.0, "", true, "metal")
 	modele("barrel_03", Vector3(11.3, 0, -27.0), 40.0, "", true, "metal")
-	modele("plastic_crate_02", Vector3(-11.3, 0, -21.0), 10.0, "", true, "plastique")
+	f.objet("metal_jerrycan", Vector3(11.4, 0, -28.3), 75.0)
+	f.objet("metal_jerrycan", Vector3(11.0, 0, -28.5), 40.0)
+	# rayonnage chargé le long du mur ouest, conteneurs aériens au nord, matériel de piste
+	f.rayonnage(Vector3(-11.35, 0, -22.6), 90.0, 4)
+	f.uld(Vector3(-9.0, 0, -29.05), 0.0)
+	f.uld(Vector3(-6.75, 0, -29.05), 0.0, true)
+	f.uld(Vector3(-4.4, 0, -29.15), 4.0)
+	modele("chariot_elevateur", Vector3(10.9, 0, -23.2), 180.0, "", true, "metal")
+	modele("transpalette", Vector3(5.2, 0, -18.4), 35.0, "", true, "metal")
+	modele("tool_cart", Vector3(10.7, 0, -8.6), -90.0, "", true, "metal")
+	modele("ladder_sectioned_01", Vector3(-11.6, 0, -29.55), 0.0, "", true, "metal")
+	f.chariot_colis(Vector3(2.4, 0, -2.2), 0.0)
+	f.uld(Vector3(-1.4, 0, -1.3), 180.0, true)
+	f.sac_gros(Vector3(5.2, 0, -1.3), 10.0)
+	f.sac_gros(Vector3(6.3, 0, -1.5), -5.0)
+	f.sac_gros(Vector3(5.8, 0, -2.55), 30.0)
+	f.objet("old_tyre", Vector3(-11.5, 0.08, -18.2), 0.0)
+	for i in 4:
+		f.palette(Vector3(-3.2, 0.144 * i, -15.6), 12.0 + 5.0 * (i % 2), "vide", 0, false)
+	f.bloc(Vector3(-3.2, 0, -15.6), Vector3(1.3, 0.6, 0.95), 12.0, "bois")
+	f.sac_gros(Vector3(0.6, 0, -24.6), 15.0)
+	f.palette(Vector3(-4.4, 0, -1.2), 90.0, "sacs", 1)
+	# marquages au sol : allée vers la porte nord-est, bandes devant le rideau, quai de chargement
+	f.ligne("sol_ligne", Vector3(4.6, 0, -1.0), Vector3(4.6, 0, -9.6))
+	f.ligne("sol_ligne", Vector3(6.9, 0, -10.5), Vector3(6.9, 0, -28.6))
+	f.ligne("sol_ligne", Vector3(-10.2, 0, -27.9), Vector3(-3.2, 0, -27.9))
+	f.ligne("sol_hachures", Vector3(10.6, 0, -10.2), Vector3(10.6, 0, -14.8), 0.5)
+	f.ligne("sol_hachures", Vector3(6.8, 0, -29.55), Vector3(9.2, 0, -29.55), 0.45)
+	f.sol("sol_zona_carga", Vector3(9.0, 0, -12.5), 3.2, 0.75, 90.0)
+	f.sol("sol_fleche", Vector3(8.0, 0, -26.8), 0.5, 1.0, 0.0)
+	f.sol("sol_fleche", Vector3(8.0, 0, -21.5), 0.5, 1.0, 0.0)
+	f.sol("sol_peligro", Vector3(9.2, 0, -23.2), 1.8, 0.5, 90.0)
+	f.sol("sol_alto", Vector3(-2.0, 0, -9.3), 1.4, 0.55, 180.0, Color(1, 1, 1, 0.8))
+	# panneaux muraux
+	f.panneau("panneau_salida", Vector3(8.0, 3.05, -29.98), Vector3(0, 0, 1), 0.75, 0.25)
+	f.panneau("panneau_zona_carga", Vector3(11.97, 3.7, -9.2), Vector3(-1, 0, 0), 1.6, 0.6)
+	f.panneau("panneau_quai_1", Vector3(11.97, 4.65, -12.5), Vector3(-1, 0, 0), 1.5, 0.5)
+	f.panneau("panneau_peligro", Vector3(11.97, 1.8, -20.6), Vector3(-1, 0, 0), 0.5, 0.62)
+	f.panneau("panneau_prohibido_fumar", Vector3(0.6, 1.8, -0.02), Vector3(0, 0, -1), 0.4, 0.5)
+	f.panneau("panneau_chaleco", Vector3(-11.97, 1.7, -8.4), Vector3(1, 0, 0), 0.4, 0.5)
+	f.panneau("panneau_velocidad", Vector3(-1.0, 2.2, -29.98), Vector3(0, 0, 1), 0.45, 0.45)
 	# grand rideau métallique fermé à l'est : le sodium de la piste filtre dessous (contre-jour)
 	var rideau := modele("rollershutter_door", Vector3(11.95, 0, -12.5), -90.0, "rollershutter_door_graffiti", false)
 	rideau.scale = Vector3(4.5 / 1.08, 4.2 / 2.4, 1.0)
@@ -213,12 +263,14 @@ func _couloirs() -> void:
 	porte(Vector3(10.0, 0, -100.1), "x", 90.0, Color(0.5, 0.52, 0.5))
 
 
-func _bureau(pos: Vector3, rot_y: float, fauteuil := true, cote := 1.0) -> Node3D:
+func _bureau(pos: Vector3, rot_y: float, fauteuil := true, cote := 1.0, libres: Array = [], ecran := true, cote_poste := 0.0) -> Node3D:
 	var d := modele("metal_office_desk", pos, rot_y, "", true, "metal")
 	if fauteuil:
 		var avant := Basis(Vector3.UP, deg_to_rad(rot_y)) * Vector3(0, 0, 0.75 * cote)
 		var biais := fmod(absf(pos.x * 37.0 + pos.z * 11.0), 50.0) - 25.0
 		modele("modern_arm_chair_01", pos + avant, rot_y + (180.0 if cote > 0 else 0.0) + biais, "", true, "plastique")
+	if fret:
+		fret.encombrer_bureau(d, cote_poste if cote_poste != 0.0 else cote, libres, ecran)
 	return d
 
 
@@ -243,9 +295,32 @@ func _douane() -> void:
 	_bureau(Vector3(-3.5, 0, -53.6), 90.0)
 	modele("drawer_cabinet", Vector3(3.6, 0, -55.6), 180.0, "", true, "metal")
 	modele("drawer_cabinet", Vector3(-7.6, 0, -55.2), 90.0, "", true, "metal")
+	modele("drawer_cabinet", Vector3(-4.6, 0, -55.65), 180.0, "", true, "metal")
+	modele("worn_metal_rack", Vector3(-3.3, 0, -55.6), 180.0, "", true, "metal")
 	modele("cardboard_box_01", Vector3(3.5, 0, -45.0), 40.0, "", true, "carton")
 	modele("cardboard_box_01", Vector3(3.45, 0.42, -45.05), 10.0, "", true, "carton")
+	modele("cardboard_box_01", Vector3(3.55, 0, -45.75), -15.0, "", true, "carton")
 	modele("metal_trash_can", Vector3(-1.0, 0, -55.4), 0.0, "", true, "metal")
+	var f := fret
+	# comptoir : terminal, téléphone, tampons, liasses
+	f.objet("ecran_crt", Vector3(-4.3, 1.05, -47.05), 190.0)
+	f.objet("telephone_bureau", Vector3(-3.35, 1.05, -47.1), 160.0, 1.0, false)
+	f.objet("tampon", Vector3(-5.3, 1.05, -46.95), 20.0, 1.0, false)
+	f.objet("cendrier", Vector3(-6.45, 1.05, -47.3), 0.0, 1.0, false)
+	f.objet("tasse", Vector3(-6.5, 1.05, -48.1), 60.0, 1.0, false)
+	f.papiers(Vector3(-5.8, 1.05, -47.0), 0.12, 4)
+	f.papiers(Vector3(-6.45, 1.05, -48.4), 0.1, 3, 90.0)
+	f.objet("binder_notebook", Vector3(-4.9, 1.05, -47.1), 175.0, 1.0, false)
+	# archives, papiers au sol, horloge, panneaux
+	for i in 4:
+		f.objet("binder_notebook", Vector3(-4.6, 1.88, -55.7 + i * 0.0) + Vector3(-0.35 + i * 0.2, 0, 0), 180.0 + i * 7.0, 1.0, false)
+	f.papiers(Vector3(-2.2, 0, -50.2), 0.6, 5)
+	f.papiers(Vector3(0.6, 0, -54.0), 0.4, 3)
+	f.papiers(Vector3(2.9, 0, -46.0), 0.3, 2)
+	modele("wall_clock", Vector3(-1.6, 2.35, -55.95), 0.0, "", false)
+	f.panneau("panneau_aduana", Vector3(0.4, 2.3, -43.97), Vector3(0, 0, 1), 1.0, 0.5)
+	f.panneau("panneau_prohibido_fumar", Vector3(3.97, 1.75, -50.0), Vector3(-1, 0, 0), 0.36, 0.45)
+	f.panneau("panneau_aduana", Vector3(-7.97, 2.2, -50.0), Vector3(1, 0, 0), 0.8, 0.4)
 	lampe("neon", Vector3(-4.5, 3.18, -47.5), "aucune")
 	lampe("neon", Vector3(1.0, 3.18, -49.5), "gresille")
 	lampe("neon", Vector3(-3.0, 3.18, -53.5), "morte")
@@ -257,10 +332,27 @@ func _douane() -> void:
 	modele("modern_arm_chair_01", Vector3(-12.9, 0, -48.6), 120.0, "", true, "plastique")
 	modele("cardboard_box_01", Vector3(-13.4, 0, -44.9), 15.0, "", true, "carton")
 	modele("drawer_cabinet", Vector3(-9.0, 0, -49.0), 0.0, "", true, "metal")
+	modele("worn_metal_rack", Vector3(-13.65, 0, -45.3), 90.0, "", true, "metal")
+	modele("cardboard_box_01", Vector3(-9.3, 0, -44.95), 5.0, "", true, "carton")
+	modele("cardboard_box_01", Vector3(-9.35, 0.42, -44.9), 30.0, "", true, "carton")
+	modele("cardboard_box_01", Vector3(-9.9, 0, -44.9), -10.0, "", true, "carton")
+	f.objet("cendrier", Vector3(-9.2, 1.88, -49.1), 0.0, 1.0, false)
+	f.objet("tasse", Vector3(-8.8, 1.88, -48.95), 0.0, 1.0, false)
+	f.objet("metal_toolbox", Vector3(-13.6, 0.0, -48.9), 70.0)
+	f.papiers(Vector3(-11.6, 0, -47.9), 0.5, 4)
+	f.panneau("panneau_prohibido_fumar", Vector3(-11.0, 1.8, -49.48), Vector3(0, 0, 1), 0.36, 0.45)
 	# bureau du chef de la douane : bureau, armoire, néon en panne, lueur de la lampe de sécurité
-	_bureau(Vector3(-12.0, 0, -53.2), 90.0, true, -1.0)
+	_bureau(Vector3(-12.0, 0, -53.2), 90.0, true, -1.0, [Vector3(-12.05, 0, -53.0)], true, 1.0)
 	modele("drawer_cabinet", Vector3(-13.5, 0, -55.4), 90.0, "", true, "metal")
+	modele("drawer_cabinet", Vector3(-13.5, 0, -54.2), 90.0, "", true, "metal")
 	modele("plastic_crate_02", Vector3(-9.0, 0, -55.4), 0.0, "", true, "plastique")
+	modele("cardboard_box_01", Vector3(-9.2, 0, -50.3), 12.0, "", true, "carton")
+	modele("cardboard_box_01", Vector3(-9.25, 0.42, -50.3), -8.0, "", true, "carton")
+	modele("wall_clock", Vector3(-11.2, 2.3, -55.95), 0.0, "", false)
+	f.objet("binder_notebook", Vector3(-13.5, 1.88, -55.3), 90.0, 1.0, false)
+	f.objet("binder_notebook", Vector3(-13.5, 1.88, -54.0), 80.0, 1.0, false)
+	f.papiers(Vector3(-10.6, 0, -54.6), 0.5, 4)
+	f.panneau("panneau_aduana", Vector3(-13.97, 1.95, -51.2), Vector3(1, 0, 0), 0.8, 0.4)
 	lampe("neon", Vector3(-11.0, 2.98, -52.8), "gresille", 0.0, 0.9)
 	lampe("securite_rouge", Vector3(-13.95, 2.2, -51.0), "aucune", -90.0, 0.7)
 
@@ -286,31 +378,65 @@ func _tapis(x0: float, x1: float, z: float) -> void:
 	r.seed = int(z * 10)
 	x = x0 + 0.8
 	while x < x1 - 0.5:
-		if r.randf() < 0.6:
-			var c := modele("cardboard_box_01", Vector3(x, 0.9, z + r.randf_range(-0.15, 0.15)), r.randf_range(-30, 30), "", true, "carton", r.randf_range(0.6, 0.9))
-			c.position.y = 0.9
-		x += r.randf_range(1.0, 2.0)
+		var t := r.randf()
+		if t < 0.4:
+			fret.objet("cardboard_box_01", Vector3(x, 0.9 + 0.2 * 0.75, z + r.randf_range(-0.15, 0.15)), r.randf_range(-30, 30), r.randf_range(0.6, 0.9))
+		elif t < 0.7:
+			fret.poser("sac_postal", Transform3D(Basis(Vector3.UP, r.randf_range(-0.5, 0.5)), Vector3(x, 0.9, z + r.randf_range(-0.12, 0.12))), true, {"toile": "toile_grise"} if t < 0.55 else {})
+		x += r.randf_range(0.8, 1.6)
 
 
 func _tri() -> void:
+	var f := fret
 	_tapis(-8.0, 6.0, -75.0)
 	_tapis(-5.0, 10.0, -82.5)
-	# étagères de colis le long du mur ouest, cages, palettes
-	for z in [-69.0, -73.0, -79.0, -86.0]:
-		modele("steel_frame_shelves_01", Vector3(-9.2, 0, z), 90.0, "", true, "metal", 0.1)
+	# rayonnages chargés le long des murs ouest et est (allée laissée entre les deux travées de l'ouest)
+	f.rayonnage(Vector3(-9.35, 0, -69.8), 90.0, 2)
+	f.rayonnage(Vector3(-9.35, 0, -84.0), 90.0, 5)
+	f.rayonnage(Vector3(13.35, 0, -78.0), -90.0, 3)
 	modele("industrial_storage_cart", Vector3(8.5, 0, -77.5), 20.0, "", true, "metal")
 	modele("industrial_storage_cart", Vector3(-2.0, 0, -88.5), -15.0, "", true, "metal")
-	palette(Vector3(12.0, 0, -86.0), 0.0, "cartons", 2)
-	palette(Vector3(12.2, 0, -84.6), 10.0, "cartons", 1)
-	palette(Vector3(-6.5, 0, -89.5), 45.0, "caisses")
-	palette(Vector3(4.0, 0, -71.0), -20.0, "cartons", 1)
-	palette(Vector3(-1.0, 0, -79.0), 0.0, "cartons", 2)
-	modele("hand_truck", Vector3(6.8, 0, -88.5), 120.0, "", true, "metal")
-	modele("barrel_03", Vector3(13.2, 0, -73.0), 0.0, "", true, "metal")
+	f.palette(Vector3(12.0, 0, -86.0), 0.0, "cartons", 2)
+	f.palette(Vector3(12.2, 0, -84.6), 10.0, "filet", 1)
+	f.palette(Vector3(-6.5, 0, -89.5), 45.0, "caisses")
+	f.palette(Vector3(4.0, 0, -71.0), -20.0, "cartons", 1)
+	f.palette(Vector3(-1.0, 0, -79.0), 0.0, "filet", 2)
+	f.palette(Vector3(-4.6, 0, -79.2), 80.0, "sacs", 1)
+	modele("hand_truck", Vector3(12.9, 0, -88.9), 120.0, "", true, "metal")
+	modele("chariot_elevateur", Vector3(5.6, 0, -90.4), 90.0, "", true, "metal")
+	modele("transpalette", Vector3(11.4, 0, -75.3), -60.0, "", true, "metal")
+	f.uld(Vector3(-7.0, 0, -67.1), 0.0)
+	f.uld(Vector3(-4.75, 0, -67.1), 0.0, true)
+	f.chariot_colis(Vector3(-2.3, 0, -69.2), 0.0)
+	f.sac_gros(Vector3(6.9, 0, -71.0), 0.0)
+	f.sac_gros(Vector3(7.95, 0, -71.25), 20.0)
+	f.sac_gros(Vector3(7.35, 0, -72.25), -10.0)
+	f.barriere(Vector3(-0.4, 0, -72.4), 0.0)
+	f.barriere(Vector3(-2.7, 0, -72.4), 0.0)
 	# coin pause du nord-est : table, chaise, bidon ; le téléphone d'un garde sur la table
-	_bureau(Vector3(10.8, 0, -69.2), 0.0, true, -1.0)
+	_bureau(Vector3(10.8, 0, -69.2), 0.0, true, -1.0, [Vector3(10.55, 0, -69.25)], false)
 	modele("barrel_03", Vector3(12.8, 0, -68.0), 30.0, "", true, "metal")
 	modele("plastic_crate_02", Vector3(13.2, 0, -69.6), 0.0, "", true, "plastique")
+	f.objet("metal_jerrycan", Vector3(13.3, 0, -71.2), 15.0)
+	# marquages au sol : allées, bandes le long des tapis, sortie
+	f.ligne("sol_ligne", Vector3(-8.0, 0, -66.8), Vector3(-8.0, 0, -91.5))
+	f.ligne("sol_ligne", Vector3(-7.6, 0, -73.7), Vector3(6.4, 0, -73.7))
+	f.ligne("sol_ligne", Vector3(-4.6, 0, -84.0), Vector3(10.4, 0, -84.0))
+	f.ligne("sol_ligne", Vector3(12.2, 0, -73.0), Vector3(12.2, 0, -83.0))
+	f.ligne("sol_hachures", Vector3(-8.4, 0, -76.1), Vector3(6.4, 0, -76.1), 0.35)
+	f.ligne("sol_hachures", Vector3(8.8, 0, -91.55), Vector3(11.2, 0, -91.55), 0.45)
+	f.sol("sol_zona_carga", Vector3(2.0, 0, -86.9), 3.2, 0.75, 0.0)
+	f.sol("sol_fleche", Vector3(10.0, 0, -88.2), 0.5, 1.0, 0.0)
+	f.sol("sol_fleche", Vector3(2.0, 0, -70.0), 0.5, 1.0, 180.0)
+	f.sol("sol_peligro", Vector3(5.6, 0, -88.6), 1.8, 0.5, 0.0)
+	# panneaux muraux
+	f.panneau("panneau_peligro", Vector3(-1.4, 2.0, -66.22), Vector3(0, 0, -1), 0.5, 0.62)
+	f.panneau("panneau_chaleco", Vector3(4.2, 1.9, -66.22), Vector3(0, 0, -1), 0.4, 0.5)
+	f.panneau("panneau_salida", Vector3(10.0, 2.95, -91.98), Vector3(0, 0, 1), 0.75, 0.25)
+	f.panneau("panneau_quai_2", Vector3(1.5, 4.3, -91.98), Vector3(0, 0, 1), 1.8, 0.6)
+	f.panneau("panneau_velocidad", Vector3(-4.5, 2.2, -91.98), Vector3(0, 0, 1), 0.45, 0.45)
+	f.panneau("panneau_zona_carga", Vector3(13.98, 3.9, -86.5), Vector3(-1, 0, 0), 2.0, 0.75)
+	f.panneau("panneau_prohibido_fumar", Vector3(-9.98, 2.0, -74.9), Vector3(1, 0, 0), 0.4, 0.5)
 	# lumière : néons à 7 m (alignés au-dessus des tapis), projecteur sodium vers la sortie, coin pause
 	lampe("neon", Vector3(-2.0, 6.9, -75.0), "aucune", 0.0, 1.7, 11.0)
 	lampe("neon", Vector3(6.0, 6.9, -75.0), "gresille", 0.0, 1.7, 11.0)
@@ -321,9 +447,24 @@ func _tri() -> void:
 	lampe("ampoule", Vector3(10.8, 3.2, -69.5), "aucune", 0.0, 1.2, 7.0)
 	lampe("securite_verte", Vector3(10.0, 2.5, -91.88), "aucune", 180.0)
 	lampe("securite_rouge", Vector3(-9.9, 3.0, -82.0), "aucune", -90.0)
-	brume(AABB(Vector3(-10, 0, -92), Vector3(24, 7, 25.8)), 0.0025, Color(0.7, 0.7, 0.68))
+	# brume nettement réduite : un volume de densité négative retire l'essentiel du brouillard global
+	# (on lit la profondeur, les rayonnages du fond), quelques nappes restent dans les faisceaux
+	_eclaircir(AABB(Vector3(-10, 0, -92), Vector3(24, 7, 25.8)), -0.03)
 	brume(AABB(Vector3(7, 0, -92), Vector3(6, 2.5, 4)), 0.05, Color(0.75, 0.7, 0.62))
 	rebond(Vector3(10.0, 0.4, -90.0), _sodium.lerp(Color.WHITE, 0.3), 0.1, 3.0)
+
+
+## Volume de brouillard de densité négative, uniforme : retire une part du brouillard global.
+func _eclaircir(b: AABB, densite: float) -> void:
+	var f := FogVolume.new()
+	f.size = b.size
+	f.shape = RenderingServer.FOG_VOLUME_SHAPE_BOX
+	var m := FogMaterial.new()
+	m.density = densite
+	m.edge_fade = 0.15
+	f.material = m
+	rendu.add_child(f)
+	f.global_position = b.get_center()
 
 
 func _parking() -> void:
@@ -341,6 +482,29 @@ func _parking() -> void:
 	modele("concrete_road_barrier_02", Vector3(18.5, 0, -104.0), 10.0, "", true, "beton")
 	modele("concrete_road_barrier_02", Vector3(1.5, 0, -101.8), 90.0, "", true, "beton")
 	modele("barrel_03", Vector3(21.2, 0, -122.8), 0.0, "", true, "metal")
+	var f := fret
+	f.barriere(Vector3(21.3, 0, -110.0), 90.0)
+	f.barriere(Vector3(21.3, 0, -112.4), 92.0)
+	f.barriere(Vector3(0.9, 0, -106.5), 85.0)
+	for i in 4:
+		f.palette(Vector3(20.6, 0.144 * i, -101.6), 4.0 * i, "vide", 0, false)
+	for i in 2:
+		f.palette(Vector3(20.7, 0.144 * i, -103.3), -6.0 * i, "vide", 0, false)
+	f.bloc(Vector3(20.6, 0, -101.6), Vector3(1.3, 0.6, 0.9), 0.0, "bois")
+	f.bloc(Vector3(20.7, 0, -103.3), Vector3(1.3, 0.3, 0.9), 0.0, "bois")
+	f.uld(Vector3(18.6, 0, -123.0), 0.0)
+	f.objet("old_tyre", Vector3(1.1, 0.08, -121.6), 0.0)
+	f.poser("old_tyre", Transform3D(Basis(Vector3.RIGHT, PI / 2), Vector3(1.4, 0.3, -122.9)))
+	f.objet("metal_jerrycan", Vector3(21.0, 0, -121.7), 50.0)
+	for i in 3:
+		f.palette(Vector3(19.8, 0.144 * i, -114.4), 85.0 + 6.0 * i, "vide", 0, false)
+	f.bloc(Vector3(19.8, 0, -114.4), Vector3(0.95, 0.45, 1.3), 85.0, "bois")
+	f.palette(Vector3(19.7, 0, -116.4), 90.0, "filet", 2)
+	f.sac_gros(Vector3(20.9, 0, -118.6), 10.0)
+	# emplacements peints (lignes blanches usées), flèche vers la sortie
+	for z in [-108.8, -115.3, -121.6]:
+		f.ligne("sol_ligne", Vector3(2.4, 0, z), Vector3(7.8, 0, z), 0.12, Color(1.6, 1.6, 1.6, 0.9))
+	f.sol("sol_alto", Vector3(10.0, 0, -102.6), 1.4, 0.55, 180.0, Color(1, 1, 1, 0.8))
 	_berline(VOITURE, 0.0)
 	brume(AABB(Vector3(0, 0, -124), Vector3(22, 3, 23.8)), 0.02, Color(0.7, 0.66, 0.6))
 
@@ -521,7 +685,12 @@ func document_lu(d: DocumentNiveau) -> void:
 func cadrages() -> Dictionary:
 	return {
 		"arrivee": {"pos": Vector3(-7.7, 0.06, -3.6), "regard": Vector3(-6.0, 1.6, -18.0), "attente": 3.5},
+		"hangar": {"pos": Vector3(-7.0, 0.06, -10.6), "regard": Vector3(4.0, 1.4, -24.0), "attente": 3.5},
 		"douane": {"pos": Vector3(-1.4, 0.06, -45.0), "regard": Vector3(-6.0, 1.0, -53.0), "attente": 3.5},
+		"tri_large": {"pos": Vector3(11.5, 0.06, -88.5), "regard": Vector3(-6.0, 1.6, -70.0), "attente": 3.5},
+		"bureau_document": {"pos": Vector3(-10.4, 0.06, -53.0), "regard": Vector3(-12.05, 0.8, -53.0), "attente": 3.0},
+		"controle_rayon": {"pos": Vector3(10.2, 0.06, -79.5), "regard": Vector3(13.3, 1.4, -78.0), "attente": 3.0},
+		"controle_fret": {"pos": Vector3(3.0, 0.06, -20.5), "regard": Vector3(10.0, 1.0, -24.0), "attente": 3.0},
 		"tri": {"pos": Vector3(2.4, 0.06, -68.2), "regard": Vector3(0.0, 1.5, -80.0), "attente": 3.5},
 		"otage": {"pos": Vector3(-9.4, 0.06, -47.4), "regard": Vector3(-12.6, 1.3, -46.4), "attente": 4.0},
 		"document": {"pos": Vector3(-10.4, 0.06, -53.0), "regard": Vector3(-12.05, 0.8, -53.0), "attente": 3.0,
