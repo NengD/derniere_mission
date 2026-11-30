@@ -138,9 +138,18 @@ func _initialize() -> void:
 	verifier(not root.has_node("Jeu") or root.get_node("Jeu").score.tues == tues_avant + 1, "le score compte le garde tué par le joueur")
 	await physics_frame
 	verifier(root.find_children("ArmeTombee*", "RigidBody3D", false, false).size() >= 2, "l'arme tombe (corps rigide)")
-	var chargeurs := root.find_children("Chargeur*", "", false, false)
-	verifier(chargeurs.size() >= 2 and chargeurs[0].has_method("interagir") and (chargeurs[0] as CollisionObject3D).collision_layer == 16, "un chargeur ramassable (couche 5) reste près du corps")
-	verifier(chargeurs.size() > 0 and str(chargeurs[0].texte_aide()).length() > 3, "texte d'aide du chargeur")
+	var armes := root.find_children("ArmeTombee*", "RigidBody3D", false, false)
+	var a0: ArmeGarde = armes[0] if armes.size() > 0 else null
+	var zone := a0.get_node_or_null("ZoneRamassage") as Area3D if a0 else null
+	verifier(a0 != null and a0.a_des_munitions() and zone != null and zone.collision_layer == 16, "l'arme tombée se ramasse (zone couche 5)")
+	verifier(a0 != null and str(a0.texte_aide()).length() > 3, "texte d'aide de l'arme")
+	var j := Node.new()
+	j.set_script(load("res://tests/aide_ramasseur.gd"))
+	if a0:
+		var attendu := a0.cartouches + a0.rechange
+		a0.interagir(j)
+		verifier(j.recu == attendu and not a0.a_des_munitions(), "F sur l'arme : munitions prises une seule fois (%d)" % attendu)
+	j.free()
 
 	print("== Ragdoll : stabilité sur 5 s")
 	g1.recevoir_tir(55.0, "Head", g1.global_position + Vector3(0, 1.6, 0), Vector3.ZERO, Vector3(0.3, 0, -1).normalized(), null)

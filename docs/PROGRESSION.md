@@ -64,6 +64,8 @@ Phase 1 publiée (tag `v0.1-phase1`, Release Windows + Linux, 30/11/2026). Le pr
 
 - 30/11/2026, en jouant à la version Windows : retirer les phrases des PNJ (fait : cris des gardes coupés par `IaGarde.CRIS_ACTIFS = false`, fichiers gardés) ; à la reprise après une mort, on ne regagnait pas de munitions → souvent à court sans moyen d'en récupérer (fait : `EtatArme.garantir_minimum(2)` à chaque reprise au point de contrôle : arme pleine + 2 chargeurs pleins, surplus gardé). Test de navigation du niveau rendu fiable (attente de la cuisson du navmesh). Release v0.1-phase1 pas encore reconstruite avec ces corrections.
 
+- 30/11/2026 : « je veux que l'on ramasse des munitions sur les armes ennemies ; retire les cris d'alerte, on en mettra peut-être par la suite ». Fait : l'arme lâchée par un garde mort (`scripts/ennemis/arme_garde.gd`, `ArmeGarde`) porte ses munitions (chargeur de 8 à 15 + 40 % de chances d'un chargeur plein de rechange), zone de ramassage de 35 cm couche 5, F → « Prendre les munitions (N cartouches) » ; l'ancien petit chargeur séparé n'est plus lâché (`chargeur_garde.gd` gardé, inutilisé). Cris coupés (`IaGarde.CRIS_ACTIFS = false`), à remettre peut-être plus tard.
+
 ## Prochaines étapes (phase 1)
 1. Joueur : déplacements, caméra-piéton, pistolet à la 1re personne, santé, sons.
 2. Gardes MPFB → avis du propriétaire → IA (arbre de comportement), dégâts localisés, ragdoll.

@@ -424,21 +424,14 @@ func _enregistrer_corps() -> void:
 			vieux.queue_free()
 
 
-## Le pistolet quitte la main : il devient un corps rigide ; un chargeur ramassable tombe près du corps.
+## Le pistolet quitte la main : il devient un corps rigide où l'on ramasse les munitions (F).
 func _lacher_arme(dir: Vector3) -> void:
 	if pistolet == null or not is_instance_valid(pistolet):
 		return
 	var t := pistolet.global_transform
-	var rb := RigidBody3D.new()
-	rb.name = "ArmeTombee"
-	rb.collision_layer = 0
-	rb.collision_mask = COUCHE_MONDE
-	rb.mass = 0.9
-	rb.continuous_cd = true
-	var pm := PhysicsMaterial.new()
-	pm.friction = 0.8
-	pm.bounce = 0.1
-	rb.physics_material_override = pm
+	var rb := ArmeGarde.new()
+	rb.cartouches = _rng.randi_range(8, 15)
+	rb.rechange = 15 if _rng.randf() < 0.4 else 0
 	# formes du pistolet 9 mm (21,7 cm) : glissière et carcasse, puis poignée inclinée
 	for f in [[Vector3(0.036, 0.045, 0.215), Vector3(0, 0.058, -0.073)], [Vector3(0.036, 0.1, 0.055), Vector3(0, -0.01, 0.0)]]:
 		var cs := CollisionShape3D.new()
@@ -454,19 +447,6 @@ func _lacher_arme(dir: Vector3) -> void:
 	pistolet.transform = Transform3D.IDENTITY
 	rb.linear_velocity = _vitesses.get("lowerarm_r", Vector3.ZERO).limit_length(3.0) + dir * 0.6 + Vector3.UP * 0.5
 	rb.angular_velocity = Vector3(_rng.randf_range(-6, 6), _rng.randf_range(-4, 4), _rng.randf_range(-6, 6))
-	# chargeur : le maillage du pistolet, un peu plus loin, quelques cartouches dedans
-	var mesh: Mesh = null
-	var mat: Material = null
-	var src := pistolet.find_child("chargeur", true, false) as MeshInstance3D
-	if src != null:
-		mesh = src.mesh
-		mat = src.get_active_material(0)
-	var c := ChargeurGarde.creer(mesh, mat, _rng.randi_range(6, 15))
-	get_parent().add_child(c, true)
-	var hanche := squelette.global_transform * squelette.get_bone_global_pose(squelette.find_bone("pelvis"))
-	c.global_position = hanche.origin + Vector3(_rng.randf_range(-0.25, 0.25), 0.05, _rng.randf_range(-0.25, 0.25))
-	c.rotation = Vector3(_rng.randf_range(0, TAU), _rng.randf_range(0, TAU), 0)
-	c.linear_velocity = dir * 0.4
 
 
 func _physics_process(delta: float) -> void:
