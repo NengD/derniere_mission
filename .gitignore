@@ -21,3 +21,5 @@ docs/**/*.mp4
 CLAUDE.local.md
 /logs/
 /.secrets/
+# Exports (joints aux Releases)
+/builds/

@@ -34,6 +34,18 @@ func _jeu() -> Node:
 func _ready() -> void:
 	theme = StyleMenus.theme()
 	var a := OS.get_cmdline_user_args()
+	# « -- niveau<N> [mode sortie vue] » : ouvre directement le niveau N (le jeu exporté refuse un
+	# chemin de scène sur la ligne de commande) ; le niveau ignore ce premier argument.
+	if a.size() >= 1 and a[0].begins_with("niveau") and a[0].substr(6).is_valid_int():
+		var n := a[0].substr(6).to_int()
+		var scene := str(_jeu().info_niveau(n).get("scene", ""))
+		if scene == "":
+			scene = "res://scenes/niveaux/niveau_%d.tscn" % n
+		if a.size() == 1:
+			_jeu().commencer_niveau(n)
+		set_process(false)
+		get_tree().change_scene_to_file.call_deferred(scene)
+		return
 	if a.size() >= 2 and a[0] == "photo":
 		_mode = "photo"
 		_sortie = a[1]

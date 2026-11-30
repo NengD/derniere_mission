@@ -1,0 +1,43 @@
+DERNIÈRE MISSION — phase 1 (tranche verticale : niveau 1)
+==========================================================
+
+FPS solo en vue caméra-piéton. Contenu très violent, réservé aux adultes (18+).
+Pays, ville, cartel et personnages sont fictifs.
+
+LANCER LE JEU
+- Windows : double-cliquer sur derniere_mission.exe
+  (Windows SmartScreen peut avertir : « Informations complémentaires » puis « Exécuter quand même »).
+- Linux : chmod +x derniere_mission.x86_64 (si besoin), puis ./derniere_mission.x86_64
+- Le premier chargement du niveau prend quelques secondes de plus que les suivants.
+
+COMMANDES (clavier-souris, modifiables dans Options)
+Les touches sont données pour un clavier AZERTY (même position physique sur QWERTY : WASD).
+- Z Q S D ............ se déplacer
+- Souris ............. regarder
+- Clic gauche ........ tirer
+- Clic droit ......... viser
+- Maj ................ courir
+- Ctrl ............... s'accroupir
+- A / E .............. se pencher à gauche / à droite
+- Espace ............. sauter
+- R .................. recharger
+- F .................. interagir (portes, documents, otages)
+- H .................. se soigner
+- Tab ................ documents trouvés
+- Échap .............. pause, options
+
+CONFIGURATION CONSEILLÉE
+- Windows 10/11 64 bits ou Linux 64 bits, pilotes graphiques à jour (Vulkan 1.2 ou plus).
+- Carte graphique récente de milieu de gamme (type GTX 1660 / RX 6600 ou mieux), 8 Go de mémoire vive.
+- Environ 1 Go d'espace disque.
+- Si le jeu saccade : Options > qualité graphique plus basse.
+
+SIGNALER UN BUG OU DONNER SON AVIS
+Ouvrir une « Issue » sur GitHub : https://github.com/NengD/derniere_mission/issues
+Indiquer : ce qui s'est passé, où dans le niveau, le système (Windows/Linux, carte graphique),
+et si possible une capture d'écran.
+
+LICENCE
+- Code : licence MIT.
+- Contenus du jeu (textes, histoire, niveaux, modèles et sons créés pour le jeu) : tous droits réservés.
+- Ressources de tiers (textures, modèles, sons…) : sous leurs propres licences, voir CREDITS.txt.

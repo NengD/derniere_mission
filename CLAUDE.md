@@ -48,7 +48,7 @@ Marc Delmas, 48 ans, ex-commando, vient chercher sa fille Léa (22 ans), enlevé
 
 ## Avancement
 - [~] Phase 0 — recherche et direction artistique (25/11/2026) : tableau des ressources (`docs/phase0/RESSOURCES.md`), aperçus A et B (`docs/phase0/`), conception (`docs/CONCEPTION.md`). **Direction artistique A (photoréaliste sombre) choisie par le propriétaire le 25/11/2026** (tag `v0.0-phase0`). Licence choisie : code MIT, contenus tous droits réservés (`LICENSE`). Fin heureuse : 100 % strict (`data/fins.json`). `gh` installé et connecté (compte NengD) : étiquettes, jalons (Phase 0 à 4, Niveaux 2 à 8) et Issues #1–#3 créés.
-- [~] Phase 1 — tranche verticale (niveau 1), lancée le 25/11/2026. Socle et tests de logique faits. **Demande du propriétaire (issue #1)** : à la tâche « Garde », remplacer les corps Quaternius par des gardes MakeHuman / MPFB (CC0 ; ressources communautaires CC-BY à créditer), plusieurs variantes (corpulence, âge, vêtements, visage couvert), branchés sur les animations ; montrer captures + courte vidéo AVANT de continuer.
+- [~] Phase 1 — tranche verticale (niveau 1), lancée le 25/11/2026, publiée le 30/11/2026 (tag `v0.1-phase1`), avis du propriétaire attendu. Socle et tests de logique faits. **Demande du propriétaire (issue #1)** : à la tâche « Garde », remplacer les corps Quaternius par des gardes MakeHuman / MPFB (CC0 ; ressources communautaires CC-BY à créditer), plusieurs variantes (corpulence, âge, vêtements, visage couvert), branchés sur les animations ; montrer captures + courte vidéo AVANT de continuer.
 - [ ] Phase 2 — arsenal et ennemis
 - [ ] Phase 3 — niveaux 2 à 8 et fins
 - [ ] Phase 4 — menus, options, polissage, exports

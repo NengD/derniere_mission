@@ -3,7 +3,7 @@
 Mémoire de travail du projet : à relire après chaque compactage, à mettre à jour à chaque tâche terminée.
 
 ## Tâche en cours
-Phase 1 — corrections après l'avis du 29/11 faites (IA, interface, décor 2 passes). Planche `docs/phase1/niveau1_avant_apres.jpg` et vidéo `docs/phase1/niveau1_corrige.mp4` montrées au propriétaire le 30/11 ; avis attendu. Ensuite : exports Windows/Linux (penser à `DM_CACHE_RES=1` et `data/cache/*`), workflows, Release phase 1.
+Phase 1 publiée (tag `v0.1-phase1`, Release Windows + Linux, 30/11/2026). Le propriétaire joue à la version Windows et fera un retour complet : ATTENDRE son avis avant toute suite. Restes connus : issue #5 (finition visuelle : douane et pièce de l'otage vides et sombres, parking, portes de quai, sol du hangar), hangar à 112 i/s, voix d'alerte non écoutées, test de navigation « hangar → voiture » instable (1 échec sur 3).
 
 ## Fait
 - Phase 0 validée (tag `v0.0-phase0`) : direction artistique A (photoréaliste sombre), conception (`docs/CONCEPTION.md`), ressources (`docs/phase0/RESSOURCES.md`).
@@ -35,6 +35,8 @@ Phase 1 — corrections après l'avis du 29/11 faites (IA, interface, décor 2 p
 - Décor du niveau 1, 1re passe (30/11, ouvrier C) : `KitFret` (`scripts/decor/kit_fret.gd`, MultiMesh par tranches de 12 m), modèles générés (`tools/blender/build_fret.py`), panneaux espagnols (`tools/make_panneaux_fret.py`), chariot élévateur et transpalette Sketchfab CC-BY, 11 modèles Poly Haven ; brume de la zone de tri retirée par un FogVolume de densité -0,03 ; cadrages `hangar`, `tri_large`, `bureau_document`, `controle_*` ; `tools/captures_niveau1.sh` (avant/après). 141 i/s. **Jugé insuffisant par le chef** : conteneurs noirs sans détail, sols vides, zone de tri noire au-dessus de 3 m, hangar encore très brumeux → 2e passe demandée. Cache GI : clé sans les MultiMesh (supprimer `user://cache/gi/n1_*` après retouche du fret).
 
 - Décor du niveau 1, 2e passe (30/11, vérifiée sur planche) : shader `shaders/conteneur.gdshader` (peinture délavée, rouille, coulures, décalques de marquages fictifs NAVIERA CENIZA, CALIMAR LINES…), projecteurs sur trépied, appliques, néons ; sols densifiés ; zone de tri avec fermes, pannes, chemins de câbles, 9 néons, 4 portes de quai ANDÉN 1-4 ; brume du hangar retirée (FogVolume -0,029) ; clé du cache GI avec les MultiMesh. 137-142 i/s (hangar 112). Reste : portes de quai trop propres, sol du hangar laiteux de près.
+
+- Exports et Release phase 1 (30/11, ouvrier, vérifiés) : `export_presets.cfg` (Windows et Linux x86_64, pck embarqué, `include_filter` `data/cache/*`, exclusions tests/outils/docs, **précompilation des shaders**), archives par `python tools/faire_archives.py phase1` dans `builds/` (ignoré ; 617 Mo zip Windows, 600 Mo tar.gz Linux, LISEZMOI + CREDITS.txt depuis `tools/release/`). Cache livré `data/cache/gi/*.res` + `precharge_niveau1.txt` : premier lancement 32,9 s → 7,4 s. Argument `-- niveau<N> [mode …]` (l'exe refuse un chemin de scène). **Procédure d'export** : vider `user://cache`, lancer le niveau avec `DM_CACHE_RES=1`, puis exporter SANS `--headless` (sinon le précompilateur de shaders est ignoré) : `godot --path . --position 6000,3000 --export-release "Windows" <chemin absolu>` ; l'éditeur réécrit alors `project.godot` → `git checkout project.godot` ; erreur sans conséquence sur `traductions.csv`. Binaire Linux non essayé (pas de Linux ici).
 
 ## Décisions
 - Direction A ; code MIT, contenus réservés ; fin heureuse à 100 % strict (`data/fins.json`).

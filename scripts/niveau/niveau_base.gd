@@ -137,6 +137,8 @@ func _ready() -> void:
 	set_physics_process(false)
 	set_process_unhandled_input(false)
 	var a := OS.get_cmdline_user_args()
+	if a.size() > 0 and a[0].begins_with("niveau"):    # « -- niveau<N> … » lu par l'écran-titre
+		a = a.slice(1)
 	if a.size() > 0:
 		mode = a[0]
 	if a.size() > 1:
