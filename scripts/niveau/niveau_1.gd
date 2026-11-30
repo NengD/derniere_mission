@@ -98,8 +98,8 @@ func construire() -> void:
 	fret.finir()
 	var t1 := Time.get_ticks_msec()
 	# habillage (après les meubles : il évite les zones occupées)
-	habiller(HANGAR, 101, {"gaine": 0, "cables": 1, "tuyaux": -1, "dechets": 1.3, "affiches": 4, "tags": 4, "flaques": 0,
-		"flaques_pos": [Vector3(-1.5, 0, -15.5), Vector3(6.5, 0, -27.0)]})
+	habiller(HANGAR, 101, {"gaine": 0, "cables": 1, "tuyaux": -1, "dechets": 2.0, "affiches": 4, "tags": 4, "flaques": 0,
+		"flaques_pos": [Vector3(-1.5, 0, -15.5), Vector3(6.5, 0, -27.0), Vector3(-6.4, 0, -21.0), Vector3(3.2, 0, -6.2)]})
 	habiller(COULOIR1, 102, {"gaine": 1, "cables": -1, "tuyaux": -1, "fuite": Vector3(7.55, 0, -39.0), "dechets": 1.6, "affiches": 2, "tags": 2, "flaques": 0})
 	habiller(LOCAL_ELEC, 103, {"gaine": 0, "cables": 1, "tuyaux": 0, "dechets": 1.0, "affiches": 1, "tags": 0, "flaques": 0})
 	habiller(COULOIR2, 104, {"gaine": 1, "cables": -1, "tuyaux": 0, "dechets": 1.2, "affiches": 3, "tags": 2, "flaques": 1}, true)
@@ -107,8 +107,8 @@ func construire() -> void:
 	habiller(BUREAU_OTAGE, 106, {"gaine": 0, "cables": 0, "tuyaux": 0, "dechets": 0.9, "affiches": 1, "tags": 1, "flaques": 0})
 	habiller(BUREAU_CHEF, 107, {"gaine": 0, "cables": 0, "tuyaux": 0, "dechets": 0.6, "affiches": 2, "tags": 0, "flaques": 0})
 	habiller(COULOIR3, 108, {"gaine": -1, "cables": 1, "tuyaux": 1, "dechets": 1.5, "affiches": 2, "tags": 3, "flaques_pos": [Vector3(2.3, 0, -59.0)], "flaques": 0})
-	habiller(TRI, 109, {"gaine": 1, "cables": -1, "tuyaux": -1, "dechets": 1.5, "affiches": 4, "tags": 3, "flaques": 0,
-		"flaques_pos": [Vector3(4.0, 0, -86.0), Vector3(-7.5, 0, -70.0)]})
+	habiller(TRI, 109, {"gaine": 1, "cables": -1, "tuyaux": -1, "dechets": 2.0, "affiches": 4, "tags": 3, "flaques": 0,
+		"flaques_pos": [Vector3(4.0, 0, -86.0), Vector3(-7.5, 0, -70.0), Vector3(8.6, 0, -77.4), Vector3(-2.0, 0, -86.8)]})
 	habiller(SORTIE, 110, {"gaine": 0, "cables": 1, "tuyaux": -1, "dechets": 1.8, "affiches": 2, "tags": 4, "flaques": 1})
 	_habiller_exterieur(PARKING, 111)
 	_noter("construction : pièces %d ms, objets %d ms, habillage %d ms" % [t0 - _t0, t1 - t0, Time.get_ticks_msec() - t1])
@@ -135,16 +135,16 @@ func _hangar() -> void:
 	# conteneurs : celui de l'arrivée (ouvert vers le nord), piles, allées ; on lit le chemin vers la porte
 	# du nord-est grâce au projecteur au sodium qui l'éclaire
 	var f := fret
-	f.conteneur(Vector3(-8.0, 0, -5.0), 180.0, Color(0.55, 0.62, 0.72), true)
-	f.conteneur(Vector3(-4.6, 0, -5.0), 0.0, Color(0.75, 0.38, 0.28))
-	f.conteneur(Vector3(-4.6, 2.59, -5.0), 0.0, Color(0.5, 0.6, 0.5))
-	f.conteneur(Vector3(-10.4, 0, -13.5), 0.0, Color(0.42, 0.5, 0.62))
-	f.conteneur(Vector3(-10.4, 2.59, -13.5), 0.0, Color(0.8, 0.72, 0.6))
-	f.conteneur(Vector3(1.5, 0, -12.0), 90.0, Color(0.62, 0.32, 0.26))
-	f.conteneur(Vector3(8.5, 0, -6.0), 0.0, Color(0.48, 0.55, 0.45))
-	f.conteneur(Vector3(8.5, 2.59, -6.0), 0.0, Color(0.7, 0.42, 0.3))
-	f.conteneur(Vector3(-3.5, 0, -22.0), 90.0, Color(0.55, 0.55, 0.58))
-	f.conteneur(Vector3(9.5, 0, -18.0), 0.0, Color(0.68, 0.3, 0.24))
+	f.conteneur(Vector3(-8.0, 0, -5.0), 180.0, Color(0.13, 0.27, 0.5), true)
+	f.conteneur(Vector3(-4.6, 0, -5.0), 0.0, Color(0.55, 0.13, 0.08))
+	f.conteneur(Vector3(-4.6, 2.59, -5.0), 0.0, Color(0.16, 0.36, 0.2))
+	f.conteneur(Vector3(-10.4, 0, -13.5), 0.0, Color(0.12, 0.3, 0.42))
+	f.conteneur(Vector3(-10.4, 2.59, -13.5), 0.0, Color(0.72, 0.7, 0.64))
+	f.conteneur(Vector3(1.5, 0, -12.0), 90.0, Color(0.62, 0.2, 0.06))
+	f.conteneur(Vector3(8.5, 0, -6.0), 0.0, Color(0.2, 0.4, 0.3))
+	f.conteneur(Vector3(8.5, 2.59, -6.0), 0.0, Color(0.45, 0.1, 0.09))
+	f.conteneur(Vector3(-3.5, 0, -22.0), 90.0, Color(0.16, 0.22, 0.45))
+	f.conteneur(Vector3(9.5, 0, -18.0), 0.0, Color(0.58, 0.16, 0.08))
 	# palettes chargées (couverts bas) : cartons étiquetés filmés, filets, caisses
 	f.palette(Vector3(-6.4, 0, -11.5), 15.0, "cartons", 2)
 	f.palette(Vector3(3.8, 0, -16.5), -10.0, "filet", 1)
@@ -156,10 +156,10 @@ func _hangar() -> void:
 	modele("wooden_military_crate", Vector3(-1.9, 0, -27.4), 70.0)
 	modele("wooden_crate_02", Vector3(-0.4, 0, -27.6), 95.0)
 	modele("hand_truck", Vector3(6.2, 0, -14.0), 40.0, "", true, "metal")
-	modele("barrel_03", Vector3(11.2, 0, -26.0), 0.0, "", true, "metal")
-	modele("barrel_03", Vector3(11.3, 0, -27.0), 40.0, "", true, "metal")
-	f.objet("metal_jerrycan", Vector3(11.4, 0, -28.3), 75.0)
-	f.objet("metal_jerrycan", Vector3(11.0, 0, -28.5), 40.0)
+	modele("barrel_03", Vector3(7.4, 0, -0.9), 0.0, "", true, "metal")
+	modele("barrel_03", Vector3(8.3, 0, -1.1), 40.0, "", true, "metal")
+	f.objet("metal_jerrycan", Vector3(10.9, 0, -10.0), 75.0)
+	f.objet("metal_jerrycan", Vector3(10.6, 0, -9.7), 40.0)
 	# rayonnage chargé le long du mur ouest, conteneurs aériens au nord, matériel de piste
 	f.rayonnage(Vector3(-11.35, 0, -22.6), 90.0, 4)
 	f.uld(Vector3(-9.0, 0, -29.05), 0.0)
@@ -198,7 +198,7 @@ func _hangar() -> void:
 	f.panneau("panneau_peligro", Vector3(11.97, 1.8, -20.6), Vector3(-1, 0, 0), 0.5, 0.62)
 	f.panneau("panneau_prohibido_fumar", Vector3(0.6, 1.8, -0.02), Vector3(0, 0, -1), 0.4, 0.5)
 	f.panneau("panneau_chaleco", Vector3(-11.97, 1.7, -8.4), Vector3(1, 0, 0), 0.4, 0.5)
-	f.panneau("panneau_velocidad", Vector3(-1.0, 2.2, -29.98), Vector3(0, 0, 1), 0.45, 0.45)
+	f.panneau("panneau_velocidad", Vector3(-2.4, 2.2, -29.98), Vector3(0, 0, 1), 0.45, 0.45)
 	# grand rideau métallique fermé à l'est : le sodium de la piste filtre dessous (contre-jour)
 	var rideau := modele("rollershutter_door", Vector3(11.95, 0, -12.5), -90.0, "rollershutter_door_graffiti", false)
 	rideau.scale = Vector3(4.5 / 1.08, 4.2 / 2.4, 1.0)
@@ -218,17 +218,151 @@ func _hangar() -> void:
 	brume(AABB(Vector3(7.5, 0, -16), Vector3(4.5, 1.8, 7)), 0.06, Color(0.75, 0.72, 0.66))
 	# éclairage : néons pendus très haut (un qui grésille, un mort), projecteur sur la porte de sortie
 	lampe("neon", Vector3(-6.0, 7.9, -12.0), "gresille", 0.0, 1.9, 12.0)
-	lampe("neon", Vector3(4.0, 7.9, -7.0), "aucune", 0.0, 1.6, 12.0)
+	lampe("neon", Vector3(4.0, 7.9, -7.0), "aucune", 0.0, 1.6, 12.0, false)
 	lampe("neon", Vector3(3.5, 7.9, -23.0), "morte", 0.0, 1.8, 12.0)
-	lampe("neon", Vector3(-7.0, 7.9, -25.5), "aucune", 0.0, 1.4, 12.0)
+	lampe("neon", Vector3(-7.0, 7.9, -25.5), "aucune", 0.0, 1.4, 12.0, false)
 	lampe("sodium", Vector3(6.2, 5.2, -29.85), "aucune", 180.0, 1.3, 16.0)
 	lampe("securite_verte", Vector3(8.0, 2.5, -29.88), "aucune", 180.0)
 	lampe("securite_rouge", Vector3(-11.9, 3.0, -6.0), "aucune", -90.0)
 	# intérieur du conteneur d'arrivée : presque noir, juste une lueur par l'ouverture
 	rebond(Vector3(-8.0, 1.2, -8.5), Color(0.8, 0.85, 0.8), 0.05, 4.0)
 	rebond(Vector3(8.0, 0.4, -27.0), _sodium.lerp(Color.WHITE, 0.3), 0.1, 3.5)
-	brume(AABB(Vector3(-12, 0, -30), Vector3(24, 8, 30)), 0.005, Color(0.7, 0.7, 0.68))
+	# brume réduite comme dans la zone de tri : on lit le fond, il reste un voile près des lampes
+	_eclaircir(HANGAR, -0.029)
 	porte(Vector3(8.0, 0, -30.1), "x", 92.0)
+	_hangar_2e_passe()
+
+
+## Hangar, 2e passe : charpente, éclairage qui rase les conteneurs, rayonnages le long des murs, sol encombré.
+func _hangar_2e_passe() -> void:
+	var f := fret
+	# charpente : fermes en treillis, pannes, chemin de câbles et gaine sous le toit
+	for z in [-4.5, -10.5, -16.5, -22.5, -28.5]:
+		f.ferme(Vector3(0, 6.85, z), 23.8)
+	for x in [-9.0, -4.5, 0.0, 4.5, 9.0]:
+		f.pannes(x, 7.92, -29.9, -0.1)
+	f.chemin_cables(Vector3(-5.5, 6.3, -1.0), Vector3(-5.5, 6.3, -29.0))
+	f.gaine_ronde(Vector3(9.8, 6.2, -1.0), Vector3(9.8, 6.2, -29.0), 0.32, 6.85)
+	# poteaux contre les murs (bandes jaunes et noires)
+	for p in [Vector3(-11.78, 0, -7.5), Vector3(11.78, 0, -7.5), Vector3(11.78, 0, -4.5)]:
+		f.poteau(p, 8.0)
+	# rayonnages hauts chargés contre les murs nord et est, piles de palettes vides
+	f.rayonnage(Vector3(1.6, 0, -29.35), 0.0, 2)
+	f.rayonnage(Vector3(11.35, 0, -27.6), -90.0, 1)
+	f.rayonnage(Vector3(11.35, 0, -1.8), -90.0, 1)
+	f.pile_palettes(Vector3(-11.2, 0, -1.0), 90.0, 7)
+	f.pile_palettes(Vector3(-11.2, 0, -2.4), 85.0, 4)
+	f.pile_palettes(Vector3(5.6, 0, -29.3), 0.0, 5)
+	f.palette(Vector3(-2.2, 0, -8.2), 70.0, "vide")
+	f.palette(Vector3(6.7, 0, -22.6), 10.0, "vide")
+	f.palette(Vector3(-9.3, 0, -27.0), -20.0, "cartons", 1)
+	# matériel garé
+	modele("transpalette", Vector3(5.6, 0, -3.6), 100.0, "", true, "metal")
+	modele("industrial_storage_cart", Vector3(-0.2, 0, -16.6), 30.0, "", true, "metal")
+	modele("metal_trash_can", Vector3(10.8, 0, -4.2), 0.0, "", true, "metal")
+	modele("metal_trash_can", Vector3(-3.0, 0, -28.7), 0.0, "", true, "metal")
+	for e in [[Vector3(11.75, 0, -20.0), -90.0], [Vector3(-11.75, 0, -9.4), 90.0], [Vector3(-0.5, 0, -0.3), 180.0]]:
+		modele("korean_fire_extinguisher_01", e[0], e[1], "", false)
+	# au sol : cartons tombés, sacs, taches d'huile, film, sangles, câbles
+	var k := 0
+	for p in [Vector3(-6.0, 0, -15.4), Vector3(-5.3, 0, -15.9), Vector3(4.9, 0, -14.6), Vector3(0.8, 0, -8.3),
+			Vector3(-9.7, 0, -24.4), Vector3(10.2, 0, -21.7), Vector3(2.8, 0, -24.1), Vector3(-2.6, 0, -8.8), Vector3(3.6, 0, -3.4)]:
+		f.carton_tombe(p, f.rnd.randf_range(0, 360), k)
+		k += 1
+	for p in [Vector3(-3.0, 0, -9.3), Vector3(5.6, 0, -27.6), Vector3(-6.8, 0, -24.3)]:
+		f.poser("sac_postal", Transform3D(Basis(Vector3.UP, f.rnd.randf_range(0, TAU)) * Basis(Vector3.FORWARD, PI / 2.0), p + Vector3(0, 0.22, 0)))
+	var t := 0
+	for p in [Vector3(10.4, 0, -22.4), Vector3(6.0, 0, -19.5), Vector3(-2.0, 0, -17.2), Vector3(3.0, 0, -5.4), Vector3(8.0, 0, -24.4),
+			Vector3(-8.6, 0, -21.0), Vector3(1.2, 0, -26.0), Vector3(-5.0, 0, -11.8)]:
+		f.tache("tache_huile_%d" % (t % 3 + 1), p, f.rnd.randf_range(0.8, 1.8), f.rnd.randf_range(0.7, 1.5), f.rnd.randf_range(0, 360), 0.85)
+		t += 1
+	for p in [Vector3(-5.8, 0, -14.8), Vector3(4.2, 0, -23.4), Vector3(-1.0, 0, -3.6)]:
+		f.tache("film_sol", p, 0.9, 0.8, f.rnd.randf_range(0, 360), 0.18)
+	for p in [Vector3(0.2, 0, -18.0), Vector3(-8.4, 0, -10.0), Vector3(6.4, 0, -27.8), Vector3(-0.6, 0, -6.3)]:
+		f.tache("sangle_sol", p, 1.6, 0.15, f.rnd.randf_range(0, 360))
+	# éclairage : projecteurs de chantier sur trépied qui rasent les flancs des conteneurs, appliques
+	# murales blanches, néons pendus plus bas (un éteint), rebonds chauds
+	f.projecteur(Vector3(5.0, 0, -20.6), Vector3(-6.0, 1.2, -20.3), 2.8, 15.0, 30.0)
+	f.projecteur(Vector3(-9.6, 0, -19.6), Vector3(-10.6, 2.0, -9.0), 2.4, 14.0, 26.0)
+	f.cable_sol([Vector3(5.0, 0, -20.6), Vector3(6.4, 0, -21.0), Vector3(8.0, 0, -21.3), Vector3(10.2, 0, -21.2), Vector3(11.95, 0, -21.4)])
+	f.cable_sol([Vector3(-9.6, 0, -19.6), Vector3(-10.5, 0, -19.1), Vector3(-11.1, 0, -19.5), Vector3(-11.95, 0, -19.3)])
+	f.applique(Vector3(11.9, 4.3, -24.5), Vector3(-1, 0, 0), Vector3(10.6, 0.4, -15.0), 2.0, 14.0, 40.0)
+	f.applique(Vector3(-11.9, 4.4, -8.6), Vector3(1, 0, 0), Vector3(-9.6, 0.4, -16.0), 1.8, 13.0, 45.0)
+	f.applique(Vector3(-0.5, 4.6, -29.9), Vector3(0, 0, 1), Vector3(-3.5, 0.4, -22.0), 1.8, 13.0, 50.0)
+	for n in [[Vector3(-2.0, 5.2, -16.5), "aucune"], [Vector3(6.0, 5.2, -16.0), "aucune"], [Vector3(-8.0, 5.2, -20.5), "morte"], [Vector3(0.5, 5.2, -27.0), "gresille"]]:
+		lampe("neon", n[0], n[1], 0.0, 0.8, 8.0, false)
+		f.suspentes(n[0], 7.9)
+	rebond(Vector3(-3.5, 1.6, -19.2), Color(1.0, 0.86, 0.7), 0.12, 4.5)
+	# allées délimitées
+	f.ligne("sol_ligne", Vector3(-6.2, 0, -16.6), Vector3(5.6, 0, -16.6))
+	f.ligne("sol_ligne", Vector3(-1.0, 0, -25.4), Vector3(6.2, 0, -25.4))
+	f.ligne("sol_hachures", Vector3(-0.6, 0, -28.4), Vector3(4.0, 0, -28.4), 0.35)
+
+
+## Zone de tri, 2e passe : charpente lisible (fermes, pannes, chemins de câbles, gaine, rangées de néons),
+## portes de quai numérotées, murs éclairés, sol encombré.
+func _tri_2e_passe() -> void:
+	var f := fret
+	for z in [-71.0, -77.0, -83.0, -89.0]:
+		f.ferme(Vector3(2.0, 5.85, z), 23.8)
+	for x in [-8.0, -4.0, 0.0, 4.0, 8.0, 12.0]:
+		f.pannes(x, 6.9, -91.9, -66.3)
+	f.chemin_cables(Vector3(-3.0, 5.4, -67.0), Vector3(-3.0, 5.4, -91.0))
+	f.chemin_cables(Vector3(8.0, 5.4, -67.0), Vector3(8.0, 5.4, -91.0))
+	f.gaine_ronde(Vector3(11.2, 5.25, -67.0), Vector3(11.2, 5.25, -91.0), 0.35, 6.95)
+	f.gaine_ronde(Vector3(-7.0, 5.3, -67.0), Vector3(-7.0, 5.3, -80.0), 0.25, 6.95)
+	# portes sectionnelles de quai numérotées (mur nord et mur sud)
+	f.porte_quai(Vector3(-7.0, 0, -92.0), Vector3(0, 0, 1), 3)
+	f.porte_quai(Vector3(-2.5, 0, -92.0), Vector3(0, 0, 1), 4)
+	f.porte_quai(Vector3(1.5, 0, -92.0), Vector3(0, 0, 1), 5)
+	f.porte_quai(Vector3(7.0, 0, -66.2), Vector3(0, 0, -1), 6)
+	f.panneau("panneau_zona_carga", Vector3(-9.98, 5.2, -75.0), Vector3(1, 0, 0), 2.4, 0.9)
+	f.panneau("panneau_peligro", Vector3(13.98, 2.0, -72.0), Vector3(-1, 0, 0), 0.5, 0.62)
+	# poteaux (bandes jaunes et noires), rayonnage de l'est prolongé, palettes vides contre les murs
+	for p in [Vector3(8.0, 0, -75.0), Vector3(-7.0, 0, -82.5), Vector3(11.8, 0, -82.5), Vector3(13.78, 0, -72.6)]:
+		f.poteau(p, 7.0)
+	f.rayonnage(Vector3(13.35, 0, -89.0), -90.0, 2)
+	f.pile_palettes(Vector3(3.55, 0, -66.9), 90.0, 5)
+	f.palette(Vector3(3.6, 0, -88.6), 30.0, "vide")
+	f.palette(Vector3(10.6, 0, -73.0), -15.0, "sacs", 1)
+	modele("metal_trash_can", Vector3(-9.4, 0, -66.8), 0.0, "", true, "metal")
+	modele("metal_trash_can", Vector3(13.4, 0, -84.3), 0.0, "", true, "metal")
+	for e in [[Vector3(13.75, 0, -85.6), -90.0], [Vector3(-9.75, 0, -76.2), 90.0], [Vector3(8.4, 0, -91.75), 0.0]]:
+		modele("korean_fire_extinguisher_01", e[0], e[1], "", false)
+	var k := 0
+	for p in [Vector3(-3.4, 0, -77.3), Vector3(5.2, 0, -80.6), Vector3(-6.4, 0, -84.4), Vector3(7.6, 0, -84.9), Vector3(1.4, 0, -77.6),
+			Vector3(-1.6, 0, -89.8), Vector3(12.0, 0, -77.8), Vector3(-5.6, 0, -70.2)]:
+		f.carton_tombe(p, f.rnd.randf_range(0, 360), k)
+		k += 1
+	for p in [Vector3(0.6, 0, -80.9), Vector3(-7.8, 0, -86.4), Vector3(6.0, 0, -73.9)]:
+		f.poser("sac_postal", Transform3D(Basis(Vector3.UP, f.rnd.randf_range(0, TAU)) * Basis(Vector3.FORWARD, PI / 2.0), p + Vector3(0, 0.22, 0)))
+	var t := 0
+	for p in [Vector3(5.0, 0, -89.6), Vector3(9.6, 0, -76.2), Vector3(-2.6, 0, -84.6), Vector3(3.0, 0, -79.2), Vector3(-6.0, 0, -73.0),
+			Vector3(11.0, 0, -88.0), Vector3(0.0, 0, -69.6)]:
+		f.tache("tache_huile_%d" % (t % 3 + 1), p, f.rnd.randf_range(0.8, 1.8), f.rnd.randf_range(0.7, 1.5), f.rnd.randf_range(0, 360), 0.85)
+		t += 1
+	for p in [Vector3(-2.2, 0, -73.2), Vector3(6.8, 0, -86.9), Vector3(-6.8, 0, -80.6)]:
+		f.tache("film_sol", p, 0.9, 0.8, f.rnd.randf_range(0, 360), 0.18)
+	for p in [Vector3(2.6, 0, -84.9), Vector3(-4.0, 0, -73.1), Vector3(10.4, 0, -80.0)]:
+		f.tache("sangle_sol", p, 1.6, 0.15, f.rnd.randf_range(0, 360))
+	f.cable_sol([Vector3(-8.0, 0, -75.0), Vector3(-8.6, 0, -75.6), Vector3(-9.2, 0, -75.2), Vector3(-9.95, 0, -75.4)])
+	f.cable_sol([Vector3(10.0, 0, -82.5), Vector3(10.7, 0, -82.9), Vector3(11.3, 0, -83.6), Vector3(12.6, 0, -83.4), Vector3(13.95, 0, -83.6)])
+	# éclairage : rangées de néons pendus (deux éteints), appliques qui lavent les murs et le toit
+	var rangees := [[Vector3(-6.0, 4.9, -79.0), "aucune"], [Vector3(-1.0, 4.9, -79.0), "morte"], [Vector3(4.0, 4.9, -79.0), "aucune"],
+		[Vector3(9.0, 4.9, -79.0), "gresille"], [Vector3(0.0, 4.9, -86.0), "aucune"], [Vector3(6.0, 4.9, -86.0), "morte"],
+		[Vector3(11.0, 4.9, -86.0), "aucune"], [Vector3(-4.0, 4.9, -70.5), "aucune"], [Vector3(5.0, 4.9, -70.5), "aucune"]]
+	for n in rangees:
+		lampe("neon", n[0], n[1], 0.0, 1.25, 8.5, false)
+		f.suspentes(n[0], 6.95)
+	f.applique(Vector3(-9.9, 5.6, -71.0), Vector3(1, 0, 0), Vector3(-9.0, 1.5, -86.0), 2.4, 18.0, 35.0)
+	f.applique(Vector3(13.9, 5.6, -80.0), Vector3(-1, 0, 0), Vector3(2.0, 6.5, -80.0), 2.0, 16.0, 60.0)
+	f.applique(Vector3(-1.0, 5.6, -66.3), Vector3(0, 0, -1), Vector3(-6.0, 2.0, -70.0), 2.2, 14.0, 55.0)
+	f.applique(Vector3(-4.75, 5.6, -91.9), Vector3(0, 0, 1), Vector3(-4.75, 0.5, -86.0), 2.2, 14.0, 60.0)
+	rebond(Vector3(-8.5, 4.5, -78.0), Color(0.85, 0.92, 1.0), 0.2, 7.0)
+	rebond(Vector3(2.0, 6.2, -78.0), Color(0.85, 0.92, 1.0), 0.18, 9.0)
+	rebond(Vector3(-4.0, 4.0, -67.5), Color(0.85, 0.92, 1.0), 0.15, 6.0)
+	# léger voile au-dessus des tapis (lisible dans les faisceaux)
+	brume(AABB(Vector3(-8, 3.5, -88), Vector3(18, 3.0, 18)), 0.0045, Color(0.72, 0.74, 0.72))
 
 
 func _couloirs() -> void:
@@ -402,7 +536,7 @@ func _tri() -> void:
 	f.palette(Vector3(4.0, 0, -71.0), -20.0, "cartons", 1)
 	f.palette(Vector3(-1.0, 0, -79.0), 0.0, "filet", 2)
 	f.palette(Vector3(-4.6, 0, -79.2), 80.0, "sacs", 1)
-	modele("hand_truck", Vector3(12.9, 0, -88.9), 120.0, "", true, "metal")
+	modele("hand_truck", Vector3(11.3, 0, -79.8), 120.0, "", true, "metal")
 	modele("chariot_elevateur", Vector3(5.6, 0, -90.4), 90.0, "", true, "metal")
 	modele("transpalette", Vector3(11.4, 0, -75.3), -60.0, "", true, "metal")
 	f.uld(Vector3(-7.0, 0, -67.1), 0.0)
@@ -433,7 +567,6 @@ func _tri() -> void:
 	f.panneau("panneau_peligro", Vector3(-1.4, 2.0, -66.22), Vector3(0, 0, -1), 0.5, 0.62)
 	f.panneau("panneau_chaleco", Vector3(4.2, 1.9, -66.22), Vector3(0, 0, -1), 0.4, 0.5)
 	f.panneau("panneau_salida", Vector3(10.0, 2.95, -91.98), Vector3(0, 0, 1), 0.75, 0.25)
-	f.panneau("panneau_quai_2", Vector3(1.5, 4.3, -91.98), Vector3(0, 0, 1), 1.8, 0.6)
 	f.panneau("panneau_velocidad", Vector3(-4.5, 2.2, -91.98), Vector3(0, 0, 1), 0.45, 0.45)
 	f.panneau("panneau_zona_carga", Vector3(13.98, 3.9, -86.5), Vector3(-1, 0, 0), 2.0, 0.75)
 	f.panneau("panneau_prohibido_fumar", Vector3(-9.98, 2.0, -74.9), Vector3(1, 0, 0), 0.4, 0.5)
@@ -441,8 +574,8 @@ func _tri() -> void:
 	lampe("neon", Vector3(-2.0, 6.9, -75.0), "aucune", 0.0, 1.7, 11.0)
 	lampe("neon", Vector3(6.0, 6.9, -75.0), "gresille", 0.0, 1.7, 11.0)
 	lampe("neon", Vector3(0.0, 6.9, -82.5), "morte", 0.0, 1.7, 11.0)
-	lampe("neon", Vector3(7.5, 6.9, -82.5), "aucune", 0.0, 1.5, 11.0)
-	lampe("neon", Vector3(-6.0, 6.9, -88.0), "aucune", 0.0, 1.2, 11.0)
+	lampe("neon", Vector3(7.5, 6.9, -82.5), "aucune", 0.0, 1.5, 11.0, false)
+	lampe("neon", Vector3(-6.0, 6.9, -88.0), "aucune", 0.0, 1.2, 11.0, false)
 	lampe("sodium", Vector3(10.0, 4.8, -91.85), "aucune", 180.0, 1.2, 15.0)
 	lampe("ampoule", Vector3(10.8, 3.2, -69.5), "aucune", 0.0, 1.2, 7.0)
 	lampe("securite_verte", Vector3(10.0, 2.5, -91.88), "aucune", 180.0)
@@ -452,6 +585,7 @@ func _tri() -> void:
 	_eclaircir(AABB(Vector3(-10, 0, -92), Vector3(24, 7, 25.8)), -0.03)
 	brume(AABB(Vector3(7, 0, -92), Vector3(6, 2.5, 4)), 0.05, Color(0.75, 0.7, 0.62))
 	rebond(Vector3(10.0, 0.4, -90.0), _sodium.lerp(Color.WHITE, 0.3), 0.1, 3.0)
+	_tri_2e_passe()
 
 
 ## Volume de brouillard de densité négative, uniforme : retire une part du brouillard global.

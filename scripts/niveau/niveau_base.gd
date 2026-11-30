@@ -916,6 +916,12 @@ func _maillages_gi() -> Array:
 			mi.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
 			continue
 		garde.append([mi, bb])
+	# MultiMesh (décor regroupé : fret, habillage) : comptent aussi dans la cuisson, donc dans la clé du cache
+	for n in find_children("*", "MultiMeshInstance3D", true, false):
+		var mmi := n as MultiMeshInstance3D
+		if mmi.multimesh == null or mmi.multimesh.mesh == null or mmi.gi_mode != GeometryInstance3D.GI_MODE_STATIC or not mmi.is_visible_in_tree():
+			continue
+		garde.append([mmi, mmi.global_transform * mmi.multimesh.get_aabb()])
 	return garde
 
 
@@ -928,11 +934,19 @@ func _cle_gi(b: AABB, subdiv: int, maillages: Array) -> String:
 		var bb: AABB = e[1]
 		if not bb.intersects(b):
 			continue
-		var mi: MeshInstance3D = e[0]
-		var info: Array = [mi.global_transform, mi.get_aabb(), mi.mesh.get_surface_count()]
-		for s in mi.mesh.get_surface_count():
-			info.append(mi.mesh.surface_get_array_len(s) if mi.mesh is ArrayMesh else 0)
-			var m: Material = mi.material_override if mi.material_override else mi.get_active_material(s)
+		var gi_n: GeometryInstance3D = e[0]
+		var mesh: Mesh
+		var info: Array
+		if gi_n is MultiMeshInstance3D:
+			var mm := (gi_n as MultiMeshInstance3D).multimesh
+			mesh = mm.mesh
+			info = [gi_n.global_transform, mm.instance_count, mesh.get_aabb(), mesh.get_surface_count(), hash(mm.buffer)]
+		else:
+			mesh = (gi_n as MeshInstance3D).mesh
+			info = [gi_n.global_transform, (gi_n as MeshInstance3D).get_aabb(), mesh.get_surface_count()]
+		for s in mesh.get_surface_count():
+			info.append(mesh.surface_get_array_len(s) if mesh is ArrayMesh else 0)
+			var m: Material = gi_n.material_override if gi_n.material_override else (mesh.surface_get_material(s) if gi_n is MultiMeshInstance3D else (gi_n as MeshInstance3D).get_active_material(s))
 			if m is BaseMaterial3D:
 				var bm := m as BaseMaterial3D
 				var tex := bm.albedo_texture

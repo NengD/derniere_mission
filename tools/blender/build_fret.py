@@ -749,12 +749,158 @@ def transpalette():
     _normaliser("eccf1ee2e5d64743a7b4be69acfc734f", "transpalette", 1.55, 1, 1024)
 
 
+# ------------------------------------------------------------------ structure de hall (2e passe)
+
+def ferme():
+    """Ferme métallique en treillis (24 m selon X, 1,1 m de haut), membrures en cornières, diagonales."""
+    vider()
+    L, H = 24.0, 1.1
+    o = Obj("Ferme", ["acier"])
+    for z in (0.06, H - 0.06):
+        o.boite((L, 0.16, 0.012), (0, 0, z + 0.05), "acier")      # semelle de la cornière double
+        for y in (-0.04, 0.04):
+            o.boite((L, 0.012, 0.11), (0, y, z), "acier")
+    n = 12
+    for i in range(n + 1):
+        x = -L / 2 + i * L / n
+        o.boite((0.09, 0.09, H - 0.12), (x, 0, H / 2), "acier")
+        if i < n:
+            x2 = x + L / n
+            a, b = ((x, 0, 0.1), (x2, 0, H - 0.1)) if i % 2 == 0 else ((x, 0, H - 0.1), (x2, 0, 0.1))
+            o.tube(a, b, 0.032, "acier", 6)
+    # platines d'appui aux extrémités
+    for x in (-L / 2 + 0.05, L / 2 - 0.05):
+        o.boite((0.1, 0.3, H + 0.1), (x, 0, H / 2), "acier")
+    o.objet()
+    exporter("ferme")
+
+
+def poteau():
+    """Poteau en H (HEA 300) de 8 m, bas protégé par un fourreau peint en bandes jaunes et noires."""
+    vider()
+    H = 8.0
+    o = Obj("Poteau", ["acier", "danger", "joint"])
+    for y in (-0.14, 0.14):
+        o.boite((0.3, 0.02, H), (0, y, H / 2), "acier")
+    o.boite((0.012, 0.26, H), (0, 0, H / 2), "acier")
+    o.boite((0.5, 0.5, 0.025), (0, 0, 0.0125), "acier")
+    for x in (-0.19, 0.19):
+        for y in (-0.19, 0.19):
+            o.tube((x, y, 0.02), (x, y, 0.07), 0.018, "joint", 6)
+    # fourreau de protection 0-1,5 m
+    o.boite((0.4, 0.4, 1.5), (0, 0, 0.75 + 0.025), "danger")
+    o.objet()
+    exporter("poteau")
+
+
+def chemin_cables():
+    """Chemin de câbles en fil (3 m selon Y), tiges de suspente de 1,4 m, faisceau de câbles."""
+    vider()
+    L, W, H = 3.0, 0.4, 0.1
+    o = Obj("CheminCables", ["galva", "noir", "cable_gris"])
+    for x in (-W / 2, W / 2):
+        o.tube((x, -L / 2, H), (x, L / 2, H), 0.004, "galva", 3)
+        o.tube((x, -L / 2, H / 2), (x, L / 2, H / 2), 0.004, "galva", 3)
+    for xx in (-0.12, 0.0, 0.12):
+        o.tube((xx, -L / 2, 0.0), (xx, L / 2, 0.0), 0.004, "galva", 3)
+    y = -L / 2 + 0.05
+    while y < L / 2:
+        o.tube((-W / 2, y, H), (-W / 2, y, 0), 0.004, "galva", 3)
+        o.tube((-W / 2, y, 0), (W / 2, y, 0), 0.004, "galva", 3)
+        o.tube((W / 2, y, 0), (W / 2, y, H), 0.004, "galva", 3)
+        y += 0.2
+    # suspentes et traverse (tous les 1,5 m)
+    for y in (-0.75, 0.75):
+        o.boite((W + 0.12, 0.04, 0.04), (0, y, -0.03), "galva")
+        for x in (-W / 2 - 0.04, W / 2 + 0.04):
+            o.tube((x, y, -0.03), (x, y, 1.4), 0.006, "galva", 5)
+    # câbles posés en vrac
+    import random
+    r = random.Random(7)
+    for k in range(7):
+        x = -0.15 + 0.3 * k / 6
+        z = 0.02 + r.uniform(0, 0.05)
+        rad = r.choice((0.008, 0.012, 0.016))
+        pts = [(x + r.uniform(-0.02, 0.02), -L / 2 + i * L / 3, z + r.uniform(-0.01, 0.01)) for i in range(4)]
+        for a, b in zip(pts, pts[1:]):
+            o.tube(a, b, rad, "noir" if k % 3 else "cable_gris", 4)
+    o.objet()
+    exporter("chemin_cables")
+
+
+def porte_sectionnelle():
+    """Porte sectionnelle de quai 3 × 3,2 m (face vers -Y), hublots, rails, butoirs, poteaux de protection."""
+    vider()
+    W, H, E = 3.0, 3.2, 0.05
+    o = Obj("PorteSectionnelle", ["porte", "acier", "joint", "verre", "lisse"])
+    n = 6
+    hp = H / n
+    for i in range(n):
+        z0 = i * hp
+        o.boite((W, E, hp - 0.012), (0, 0, z0 + hp / 2), "porte")
+        for zz in (z0 + hp * 0.33, z0 + hp * 0.66):
+            o.boite((W - 0.04, 0.012, 0.03), (0, -E / 2 - 0.004, zz), "porte")
+        o.boite((W, 0.02, 0.012), (0, -E / 2 + 0.005, z0 + hp - 0.006), "joint")
+    # hublots sur le 4e panneau
+    for x in (-1.05, -0.35, 0.35, 1.05):
+        zc = 3 * hp + hp / 2
+        o.boite((0.5, 0.02, 0.22), (x, -E / 2 - 0.006, zc), "verre")
+        o.boite((0.54, 0.016, 0.03), (x, -E / 2 - 0.01, zc + 0.125), "joint")
+        o.boite((0.54, 0.016, 0.03), (x, -E / 2 - 0.01, zc - 0.125), "joint")
+    # rails, linteau, joint bas, poignée
+    for x in (-W / 2 - 0.06, W / 2 + 0.06):
+        o.boite((0.1, 0.12, H + 0.2), (x, 0.02, (H + 0.2) / 2), "acier")
+    o.boite((W + 0.32, 0.14, 0.25), (0, 0.0, H + 0.12), "acier")
+    o.boite((W, 0.06, 0.03), (0, -0.01, 0.015), "joint")
+    o.boite((0.18, 0.04, 0.03), (0.9, -E / 2 - 0.02, 0.6), "acier")
+    # butoirs de quai en caoutchouc et poteaux de protection
+    for x in (-W / 2 - 0.35, W / 2 + 0.35):
+        o.boite((0.25, 0.12, 0.5), (x, -0.06, 0.45), "joint")
+        o.tube((x, -0.45, 0), (x, -0.45, 1.2), 0.09, "lisse", 12)
+    o.objet()
+    exporter("porte_sectionnelle")
+
+
+def projecteur_pied():
+    """Projecteur de chantier sur trépied : « Pied » (trépied + mât, 2,3 m) et « Tete » (pivot au sommet)."""
+    vider()
+    p = Obj("Pied", ["acier", "joint", "noir"])
+    hub = 0.75
+    for k in range(3):
+        a = 2 * math.pi * k / 3
+        p.tube((0.62 * math.cos(a), 0.62 * math.sin(a), 0.0), (0.05 * math.cos(a), 0.05 * math.sin(a), hub), 0.016, "acier", 6)
+        p.boite((0.05, 0.05, 0.03), (0.62 * math.cos(a), 0.62 * math.sin(a), 0.015), "joint")
+    p.tube((0, 0, hub - 0.1), (0, 0, 2.25), 0.024, "acier", 8)
+    p.tube((0, 0, hub - 0.05), (0, 0, hub + 0.08), 0.04, "joint", 8)
+    p.boite((0.45, 0.04, 0.03), (0, 0, 2.22), "acier")
+    # câble d'alimentation qui descend du mât
+    p.tube((0.03, 0.0, 2.1), (0.08, 0.05, 1.0), 0.006, "noir", 5)
+    p.tube((0.08, 0.05, 1.0), (0.3, 0.25, 0.01), 0.006, "noir", 5)
+    p.objet()
+    t = Obj("Tete", ["projo", "verre_lampe", "joint"])
+    # boîtier : face avant vers -Y (Godot +Z) ; pivot au centre de l'étrier
+    t.boite((0.36, 0.12, 0.28), (0, 0.02, 0.0), "projo")
+    for x in (-0.12, -0.04, 0.04, 0.12):
+        t.boite((0.012, 0.06, 0.26), (x, 0.11, 0.0), "projo")     # ailettes
+    t.boite((0.32, 0.01, 0.24), (0, -0.045, 0.0), "verre_lampe")
+    t.boite((0.36, 0.03, 0.02), (0, -0.05, 0.13), "joint")
+    t.boite((0.36, 0.03, 0.02), (0, -0.05, -0.13), "joint")
+    for x in (-0.2, 0.2):
+        t.boite((0.015, 0.05, 0.2), (x, 0.02, -0.05), "projo")      # étrier
+    t.objet()
+    o = bpy.data.objects["Tete"]
+    o.location = (0, 0, 2.38)
+    exporter("projecteur_pied")
+
+
 TOUS = {
     "conteneur_20": conteneur_20, "uld_ake": uld_ake, "palette_euro": palette_euro, "rayonnage": rayonnage,
     "barriere": barriere, "big_bag": big_bag, "sac_postal": sac_postal, "filet_fret": filet_fret,
     "telephone_bureau": telephone_bureau, "tasse": tasse, "cendrier": cendrier, "tampon": tampon,
     "ecran_crt": ecran_crt, "clavier": clavier, "chariot_colis": chariot_colis,
     "chariot_elevateur": chariot_elevateur, "transpalette": transpalette,
+    "ferme": ferme, "poteau": poteau, "chemin_cables": chemin_cables, "porte_sectionnelle": porte_sectionnelle,
+    "projecteur_pied": projecteur_pied,
 }
 
 if __name__ == "__main__":

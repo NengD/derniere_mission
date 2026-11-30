@@ -17,7 +17,7 @@ const FRET := "res://assets/decor/gen/fret/"
 const GEN := "res://assets/decor/gen/"
 const TEX := "res://assets/decor/tex/"
 const TRANCHE := 12.0
-const GROS := ["rayonnage", "uld_ake", "chariot_colis", "big_bag"]
+const GROS := ["rayonnage", "uld_ake", "chariot_colis", "big_bag", "porte_sectionnelle"]
 
 var niveau: NiveauBase
 var rnd := RandomNumberGenerator.new()
@@ -25,6 +25,8 @@ var decals: KitDecor                ## décalques au sol (marquages) : kit sans 
 var _pieces_cache := {}
 var _lots := {}
 var _mats := {}
+var _nb_conteneurs := 0
+var _sans_ombre := false            ## charges hautes des rayonnages : hors des cartes d'ombres
 
 
 func _ready() -> void:
@@ -143,6 +145,21 @@ func mat_fret(nom: String) -> Material:
 			return _uni("f_encre", Color(0.1, 0.1, 0.25), 0.3)
 		"touche":
 			return _uni("f_touche", Color(0.3, 0.29, 0.26), 0.6)
+		"danger":
+			return _image("f_danger", FRET + "bande_danger.png", false, 0.6)
+		"cable_gris":
+			return _uni("f_cable_g", Color(0.32, 0.33, 0.33), 0.6)
+		"porte":
+			if not _mats.has("f_porte"):
+				var m := _peinture_conteneur(Color(0.66, 0.68, 0.66), 0.15)
+				m.set_shader_parameter("hauteur", 3.3)
+				m.set_shader_parameter("delave", 0.1)
+				_mats["f_porte"] = m
+			return _mats["f_porte"]
+		"projo":
+			return _tex_mat("f_projo", "rusty_painted_metal", Color(0.95, 0.75, 0.2), 1.5, 0.3, 0.7)
+		"verre_lampe":
+			return _uni("f_verre_lampe", Color(1.0, 0.92, 0.78), 0.2, 0.0, 14.0)
 		"plateau":
 			return _tex_mat("f_plateau", "plywood", Color(0.38, 0.34, 0.3), 1.0)
 	return null
@@ -202,6 +219,7 @@ func boite_modele(nom: String) -> AABB:
 
 ## Ajoute une instance d'un modèle aux lots (MultiMesh) : rien n'est créé avant finir().
 func poser(nom: String, xf: Transform3D, ombre := true, remap := {}) -> void:
+	ombre = ombre and not _sans_ombre
 	var tr := int(floor(xf.origin.z / TRANCHE)) * 1000 + int(floor(xf.origin.x / TRANCHE))
 	for p in pieces(nom, remap):
 		var cle := "%s|%s|%s|%s|%d" % [nom, str(remap), p[2], ombre, tr]
@@ -212,6 +230,7 @@ func poser(nom: String, xf: Transform3D, ombre := true, remap := {}) -> void:
 
 ## Lot d'un maillage quelconque (quads d'étiquettes, boîtes…).
 func poser_maillage(cle_m: String, m: Mesh, xf: Transform3D, ombre := true) -> void:
+	ombre = ombre and not _sans_ombre
 	var tr := int(floor(xf.origin.z / TRANCHE)) * 1000 + int(floor(xf.origin.x / TRANCHE))
 	var cle := "m|%s|%s|%d" % [cle_m, ombre, tr]
 	if not _lots.has(cle):
@@ -284,22 +303,21 @@ func reserver_zone(pos: Vector3, taille: Vector3, rot_y := 0.0) -> void:
 
 ## Conteneur 20 pieds (6,06 × 2,59 × 2,44 m, longueur selon Z local, portes côté +Z). `ouvert` : portes
 ## rabattues contre les flancs, intérieur praticable.
-func conteneur(pos: Vector3, rot_y: float, teinte: Color, ouvert := false, marque := true) -> Node3D:
+func conteneur(pos: Vector3, rot_y: float, teinte: Color, ouvert := false, marque := true, rouille := -1.0) -> Node3D:
 	var n := Node3D.new()
 	n.name = "Conteneur"
 	n.position = pos
 	n.rotation_degrees.y = rot_y
 	niveau.structure.add_child(n)
-	var peinture := KitDecor.varier(niveau.mat("conteneur", "container_side", 0.55, Color.WHITE, {"tex2": "rusty_painted_metal", "echelle2": 0.6, "part_second": 0.28, "salete": 0.6, "variation": 0.2, "relief": 1.6}), int(pos.x * 7 + pos.z * 3 + pos.y * 11), 0.0)
-	if peinture is ShaderMaterial:
-		(peinture as ShaderMaterial).set_shader_parameter("teinte", teinte)
+	_nb_conteneurs += 1
+	var peinture := _peinture_conteneur(teinte, rouille if rouille >= 0.0 else rnd.randf_range(0.3, 0.7))
 	for p in pieces("conteneur_20"):
 		var mi := MeshInstance3D.new()
 		mi.mesh = p[0]
 		mi.transform = p[1]
 		var noms: PackedStringArray = p[3]
 		for s in noms.size():
-			if noms[s] == "peinture":
+			if noms[s] == "peinture" or noms[s] == "acier":
 				mi.set_surface_override_material(s, peinture)
 		if ouvert and p[2] == "PorteG":
 			mi.rotation_degrees.y = 97.0
@@ -336,24 +354,38 @@ func conteneur(pos: Vector3, rot_y: float, teinte: Color, ouvert := false, marqu
 		cs.position = f[1]
 		sb.add_child(cs)
 	if marque:
-		var q := QuadMesh.new()
-		q.size = Vector2(1.9, 0.95)
-		var mq := _image("f_marque", FRET + "marquage_conteneur.png", true, 0.8)
-		var mi := MeshInstance3D.new()
-		mi.mesh = q
-		mi.material_override = mq
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		# marquages peints projetés (décalques) : ils épousent les ondulations
+		var g0 := n.global_transform
+		var k := _nb_conteneurs % 5
+		var code := FRET + ("marquage_conteneur.png" if k == 0 else "marquage_conteneur_%d.png" % k)
+		var logo := FRET + "logo_conteneur_%d.png" % (_nb_conteneurs % 4)
+		var o := {"relief": false, "profondeur": 0.16, "loin": 40.0, "normal_fade": 0.2, "modulate": Color(0.72, 0.71, 0.68)}
 		if not ouvert:
-			mi.position = Vector3(0.52, 1.78, L / 2 + 0.06)
-			n.add_child(mi)
-		var mi2 := mi.duplicate() as MeshInstance3D
-		mi2.position = Vector3(LA / 2 + 0.04, 2.0, -1.6)
-		mi2.rotation_degrees.y = 90.0
-		mi2.scale = Vector3.ONE * 0.8
-		n.add_child(mi2)
+			decals.decal(code, g0 * Vector3(0.55, 1.95, L / 2 + 0.06), g0.basis * Vector3(0, 0, 1), 1.0, 0.5, 0.0, o)
+		for s in [-1.0, 1.0]:
+			var nrm := g0.basis * Vector3(s, 0, 0)
+			decals.decal(logo, g0 * Vector3(s * (LA / 2 - 0.01), 1.45, 0.0), nrm, 4.6, 0.72, 0.0, o)
+			decals.decal(code, g0 * Vector3(s * (LA / 2 - 0.01), 2.15, s * 2.1), nrm, 1.3, 0.65, 0.0, o)
+		decals.decal(code, g0 * Vector3(0, 1.9, -L / 2 + 0.02), g0.basis * Vector3(0, 0, -1), 1.1, 0.55, 0.0, o)
 	var g := n.global_transform
 	niveau.occupe.append(AABB(g * Vector3(-LA / 2, 0, -L / 2), Vector3.ZERO).expand(g * Vector3(LA / 2, HC, L / 2)).grow(0.2))
 	return n
+
+
+## Tôle peinte usée (shaders/conteneur.gdshader) : couleur franche délavée, rouille, coulures, crasse.
+func _peinture_conteneur(teinte: Color, rouille: float) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/conteneur.gdshader")
+	m.set_shader_parameter("teinte", teinte)
+	m.set_shader_parameter("rouille", rouille)
+	m.set_shader_parameter("delave", rnd.randf_range(0.08, 0.25))
+	m.set_shader_parameter("graine", float(_nb_conteneurs) * 1.7)
+	m.set_shader_parameter("detail_alb", load(TEX + "container_side/container_side_diff_2k.jpg"))
+	m.set_shader_parameter("detail_nrm", load(TEX + "container_side/container_side_nor_gl_2k.jpg"))
+	m.set_shader_parameter("rouille_alb", load(TEX + "rusty_painted_metal/rusty_painted_metal_diff_2k.jpg"))
+	m.set_shader_parameter("rouille_nrm", load(TEX + "rusty_painted_metal/rusty_painted_metal_nor_gl_2k.jpg"))
+	m.set_shader_parameter("usure", load(FRET + "conteneur_usure.png"))
+	return m
 
 
 # ================================================================ palettes chargées
@@ -502,18 +534,20 @@ func rayonnage(pos: Vector3, rot_y: float, baies: int, plein := 0.75) -> void:
 				if rnd.randf() > plein:
 					continue
 				var p := c + b * Vector3(k, niv, 0)
+				_sans_ombre = niv > 1.0
 				var r := rnd.randf()
 				var rot := rot_y + 90.0 + rnd.randf_range(-3, 3)
 				var bp := Basis(Vector3.UP, deg_to_rad(rot))
 				poser("palette_euro", Transform3D(bp, p))
 				var y := 0.144
 				if r < 0.6:
-					y = _cartons(p, bp, y, 2 if niv < 3.0 else 1, rnd.randf() < 0.6)
+					y = _cartons(p, bp, y, 2 if niv < 3.0 else 1, niv < 1.0 and rnd.randf() < 0.4)
 				elif r < 0.8:
 					poser("big_bag", Transform3D(bp, p + Vector3(0, y, 0)))
 				else:
 					var bb := boite_modele("wooden_military_crate")
 					poser("wooden_military_crate", Transform3D(bp, p + Vector3(0, y - bb.position.y, 0)))
+	_sans_ombre = false
 	bloc(pos, Vector3(baies * 2.8 + 0.1, 1.55, 1.15), rot_y, "metal")
 
 
@@ -652,3 +686,191 @@ func ligne(tex: String, a: Vector3, b: Vector3, largeur := 0.12, teinte := Color
 	for i in n:
 		var p := a + d * ((i + 0.5) / n)
 		sol(tex, p, d.length() / n + 0.02, largeur, ang, teinte)
+
+
+# ================================================================ structure de hall, éclairage, encombrement au sol
+
+## Projecteur de chantier sur trépied (pied en `pos`) braqué sur `cible` : halogène blanc chaud.
+func projecteur(pos: Vector3, cible: Vector3, energie := 3.0, portee := 14.0, angle := 38.0, ombre := false) -> SpotLight3D:
+	var tete := pos + Vector3(0, 2.38, 0)
+	var dir := (cible - tete).normalized()
+	var rot := atan2(dir.x, dir.z)
+	for p in pieces("projecteur_pied"):
+		if p[2] == "Tete":
+			poser_maillage("projo_tete", p[0], Transform3D(Basis.looking_at(-dir), tete))
+		else:
+			poser_maillage("projo_pied", p[0], Transform3D(Basis(Vector3.UP, rot), pos) * (p[1] as Transform3D))
+	bloc(pos, Vector3(0.25, 2.3, 0.25), 0.0, "metal", false)
+	reserver_zone(pos, Vector3(1.1, 2.4, 1.1))
+	var s := SpotLight3D.new()
+	s.light_color = Color(1.0, 0.86, 0.68)
+	s.light_energy = energie
+	s.spot_range = portee
+	s.spot_angle = angle
+	s.spot_angle_attenuation = 1.3
+	s.spot_attenuation = 0.9
+	s.shadow_enabled = ombre
+	s.shadow_blur = 1.2
+	s.light_specular = 0.8
+	s.light_volumetric_fog_energy = 0.2
+	niveau.lumieres.add_child(s)
+	s.global_transform = Transform3D(Basis.looking_at(dir), tete + dir * 0.1)
+	return s
+
+
+## Applique murale (boîtier « security_light », lampe blanche) : `pos` contre le mur de normale `nrm`,
+## braquée vers `cible`.
+func applique(pos: Vector3, nrm: Vector3, cible: Vector3, energie := 2.0, portee := 12.0, angle := 55.0, couleur := Color(0.9, 0.95, 1.0)) -> SpotLight3D:
+	var m := niveau.modele("security_light", pos, rad_to_deg(atan2(nrm.x, nrm.z)) + 180.0, "", false)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		var g := mi as MeshInstance3D
+		for i in g.mesh.get_surface_count():
+			var mat := g.mesh.surface_get_material(i)
+			if mat and (mat.resource_name.to_lower().contains("bulb") or mat.resource_name.to_lower().contains("glass")):
+				g.set_surface_override_material(i, _uni("f_appl_%s" % couleur.to_html(), couleur, 0.2, 0.0, 10.0))
+	var s := SpotLight3D.new()
+	s.light_color = couleur
+	s.light_energy = energie
+	s.spot_range = portee
+	s.spot_angle = angle
+	s.spot_angle_attenuation = 1.1
+	s.shadow_enabled = false
+	s.light_specular = 0.6
+	s.light_volumetric_fog_energy = 0.15
+	niveau.lumieres.add_child(s)
+	var dir := (cible - pos).normalized()
+	s.global_transform = Transform3D(Basis.looking_at(dir), pos + nrm * 0.3 + Vector3(0, -0.2, 0))
+	niveau.occupe_murs.append(AABB(pos - Vector3(0.6, 0.6, 0.6), Vector3(1.2, 1.2, 1.2)))
+	return s
+
+
+## Poteau de structure (HEA, fourreau rayé jaune et noir en bas), base en `pos`.
+func poteau(pos: Vector3, hauteur := 8.0, rot_y := 0.0) -> void:
+	var b := Basis(Vector3.UP, deg_to_rad(rot_y)) * Basis.from_scale(Vector3(1, hauteur / 8.0, 1))
+	poser("poteau", Transform3D(b, pos))
+	bloc(pos, Vector3(0.42, hauteur, 0.42), rot_y, "metal")
+
+
+## Ferme de toit en treillis selon X (centre `pos`, membrure basse à pos.y), longueur `longueur`.
+func ferme(pos: Vector3, longueur: float) -> void:
+	var b := Basis.from_scale(Vector3(longueur / 24.0, 1, 1))
+	poser("ferme", Transform3D(b, pos), false)
+
+
+## Panne (poutre) selon Z entre z0 et z1, à la hauteur y.
+func pannes(x: float, y: float, z0: float, z1: float) -> void:
+	var bm := BoxMesh.new()
+	bm.size = Vector3(0.1, 0.2, absf(z1 - z0))
+	bm.material = mat_fret("acier")
+	poser_maillage("panne_%.1f" % absf(z1 - z0), bm, Transform3D(Basis(), Vector3(x, y, (z0 + z1) / 2.0)), false)
+
+
+## Chemin de câbles suspendu de a à b (horizontal, hauteur a.y), segments d'environ 3 m.
+func chemin_cables(a: Vector3, b: Vector3) -> void:
+	var d := b - a
+	var n := maxi(1, int(round(d.length() / 3.0)))
+	var rot := atan2(d.x, d.z)
+	for i in n:
+		var p := a + d * ((i + 0.5) / n)
+		poser("chemin_cables", Transform3D(Basis(Vector3.UP, rot) * Basis.from_scale(Vector3(1, 1, d.length() / n / 3.0)), p), false)
+
+
+## Gaine de ventilation ronde (galva) de a à b, colliers tous les 3 m et suspentes jusqu'à `plafond`.
+func gaine_ronde(a: Vector3, b: Vector3, rayon: float, plafond: float) -> void:
+	var d := b - a
+	var basis := Basis.looking_at(d.normalized()) * Basis(Vector3.RIGHT, PI / 2.0)
+	var cy := CylinderMesh.new()
+	cy.top_radius = rayon
+	cy.bottom_radius = rayon
+	cy.height = d.length()
+	cy.radial_segments = 16
+	cy.rings = 1
+	cy.cap_top = false
+	cy.cap_bottom = false
+	cy.material = mat_fret("galva")
+	poser_maillage("gaine_%.2f_%.1f" % [rayon, d.length()], cy, Transform3D(basis, (a + b) / 2.0), false)
+	var col := CylinderMesh.new()
+	col.top_radius = rayon + 0.02
+	col.bottom_radius = rayon + 0.02
+	col.height = 0.05
+	col.radial_segments = 16
+	col.material = mat_fret("galva")
+	var tige := CylinderMesh.new()
+	tige.top_radius = 0.008
+	tige.bottom_radius = 0.008
+	tige.height = 1.0
+	tige.radial_segments = 4
+	tige.material = mat_fret("galva")
+	var n := int(d.length() / 3.0)
+	for i in n + 1:
+		var p := a + d * (float(i) / maxf(1, n))
+		poser_maillage("gaine_col_%.2f" % rayon, col, Transform3D(basis, p), false)
+		var h := plafond - p.y
+		poser_maillage("tige", tige, Transform3D(Basis.from_scale(Vector3(1, h, 1)), p + Vector3(0, h / 2.0, 0)), false)
+
+
+## Suspentes (deux tiges) d'une rampe de néons en `pos` jusqu'au plafond.
+func suspentes(pos: Vector3, plafond: float, rot_y := 0.0) -> void:
+	var tige := CylinderMesh.new()
+	tige.top_radius = 0.006
+	tige.bottom_radius = 0.006
+	tige.height = 1.0
+	tige.radial_segments = 4
+	tige.material = mat_fret("noir")
+	var h := plafond - pos.y
+	var b := Basis(Vector3.UP, deg_to_rad(rot_y))
+	for s in [-0.55, 0.55]:
+		var p: Vector3 = pos + b * Vector3(s, 0, 0)
+		poser_maillage("suspente", tige, Transform3D(Basis.from_scale(Vector3(1, h, 1)), p + Vector3(0, h / 2.0, 0)), false)
+
+
+## Porte sectionnelle de quai (3 × 3,2 m) contre le mur : `pos` au pied du mur, `nrm` vers l'intérieur.
+func porte_quai(pos: Vector3, nrm: Vector3, numero: int) -> void:
+	var rot := atan2(nrm.x, nrm.z)
+	var xf := Transform3D(Basis(Vector3.UP, rot), pos + nrm * 0.03)
+	poser("porte_sectionnelle", xf)
+	for s in [-1.0, 1.0]:
+		bloc(xf * Vector3(s * 1.85, 0, 0.45), Vector3(0.22, 1.2, 0.22), 0.0, "metal")
+	panneau("panneau_quai_%d" % numero, pos + nrm * 0.01 + Vector3(0, 3.85, 0), nrm, 1.5, 0.5)
+	niveau.occupe_murs.append(AABB(pos - Vector3(2.0, 0, 2.0), Vector3(4.0, 4.2, 4.0)))
+	ligne("sol_hachures", xf * Vector3(-1.8, 0, 1.0), xf * Vector3(1.8, 0, 1.0), 0.35)
+
+
+## Tache au sol (décalque de gen/fret) : huile, film, sangle.
+func tache(tex: String, p: Vector3, l: float, h: float, angle := 0.0, alpha := 1.0) -> void:
+	decals.decal(FRET + tex + ".png", Vector3(p.x, p.y, p.z), Vector3.UP, l, h, angle,
+		{"relief": false, "profondeur": 0.3, "modulate": Color(1, 1, 1, alpha), "loin": 26.0, "normal_fade": 0.5})
+
+
+## Câble électrique posé au sol suivant les points (petits cylindres).
+func cable_sol(pts: Array, rayon := 0.012) -> void:
+	var cy := CylinderMesh.new()
+	cy.top_radius = rayon
+	cy.bottom_radius = rayon
+	cy.height = 1.0
+	cy.radial_segments = 5
+	cy.rings = 1
+	cy.material = mat_fret("noir")
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i] + Vector3(0, rayon, 0)
+		var b: Vector3 = pts[i + 1] + Vector3(0, rayon, 0)
+		var d := b - a
+		var basis := Basis.looking_at(d.normalized()) * Basis(Vector3.RIGHT, PI / 2.0) * Basis.from_scale(Vector3(1, d.length() + 0.02, 1))
+		poser_maillage("cable_sol_%.3f" % rayon, cy, Transform3D(basis, (a + b) / 2.0), false)
+
+
+## Carton tombé au sol, de travers.
+func carton_tombe(p: Vector3, rot_y: float, k := 0) -> void:
+	var m := _carton_mesh(k % 3)
+	var t := Vector3(rnd.randf_range(0.35, 0.55), rnd.randf_range(0.25, 0.4), rnd.randf_range(0.3, 0.45))
+	var b := Basis(Vector3.UP, deg_to_rad(rot_y)) * Basis(Vector3.FORWARD, deg_to_rad(rnd.randf_range(-6, 6)))
+	var bb := m.get_aabb()
+	var sb := b * Basis.from_scale(t / bb.size)
+	poser_maillage("carton_tombe_%d" % (k % 3), m, Transform3D(sb, p + Vector3(0, t.y / 2.0, 0) - sb * bb.get_center()))
+
+
+## Pile de palettes vides (nb palettes) avec collision.
+func pile_palettes(pos: Vector3, rot_y: float, nb: int) -> void:
+	for i in nb:
+		palette(pos + Vector3(rnd.randf_range(-0.03, 0.03), 0.144 * i, rnd.randf_range(-0.03, 0.03)), rot_y + rnd.randf_range(-4, 4), "vide", 0, false)
+	bloc(pos, Vector3(1.25, 0.144 * nb, 0.85), rot_y, "bois")

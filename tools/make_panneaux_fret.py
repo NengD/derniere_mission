@@ -175,7 +175,7 @@ def panneau_velocidad():
 
 def panneau_puerta():
     """Numéro de quai / porte peint au pochoir sur la tôle."""
-    for n, txt in ((1, "PUERTA 3"), (2, "ANDÉN 7")):
+    for n, txt in ((1, "PUERTA 3"), (2, "ANDÉN 7"), (3, "ANDÉN 1"), (4, "ANDÉN 2"), (5, "ANDÉN 3"), (6, "ANDÉN 4")):
         w, h = 768, 256
         im = Image.new("RGB", (w, h), (250, 196, 20))
         d = ImageDraw.Draw(im)
@@ -286,22 +286,93 @@ def plaque_uld():
     save(usure(im, 50, 0.6, 0.0), "plaque_uld.png")
 
 
+CODES_CONTENEUR = (("CDMU 482017", "3", "22G1"), ("CLNU 730455", "8", "22G1"), ("NVCU 115902", "1", "22G0"),
+                   ("TSRU 604318", "5", "22G1"), ("CDMU 291774", "0", "22R1"))
+LOGOS_CONTENEUR = ("CALIMAR LINES", "NAVIERA CENIZA", "TRANSOCEÁNICA SUR", "COBRE CARGO", "CALIMAR LINES")
+
+
 def marquage_conteneur():
-    """Marquages peints du conteneur (code fictif, tare, masse brute) : blanc sur transparent."""
-    w, h = 1024, 512
+    """Marquages peints des conteneurs (codes fictifs, tare, masse brute) : blanc sur transparent.
+    Variantes 0..4 + grandes raisons sociales fictives pour les flancs (logo_conteneur_k)."""
+    blanc = (235, 235, 230, 255)
+    for k, (code, ctrl, typ) in enumerate(CODES_CONTENEUR):
+        w, h = 1024, 512
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        d.text((20, 10), code, font=font("arialbd.ttf", 120), fill=blanc)
+        d.rectangle((850, 20, 960, 130), outline=blanc, width=8)
+        d.text((878, 18), ctrl, font=font("arialbd.ttf", 100), fill=blanc)
+        d.text((20, 150), typ, font=font("arialbd.ttf", 100), fill=blanc)
+        tare = 2180 + 37 * k
+        for i, l in enumerate(("MAX. GROSS  30.480 KG", "TARE          %d.%03d KG" % (tare // 1000, tare % 1000),
+                               "NET           %d.%03d KG" % ((30480 - tare) // 1000, (30480 - tare) % 1000), "CU. CAP.       33,2 CU.M")):
+            d.text((20, 290 + i * 52), l, font=font("arialbd.ttf", 42), fill=blanc)
+        a = im.split()[3]
+        n = mdt.fbm(1024, 88 + k, base=8, octaves=5).crop((0, 0, w, h))
+        im.putalpha(ImageChops.multiply(a, mdt.contrast(n, 30, 150)))
+        save(im, "marquage_conteneur.png" if k == 0 else "marquage_conteneur_%d.png" % k)
+    for k, txt in enumerate(LOGOS_CONTENEUR[:4]):
+        w, h = 2048, 320
+        im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        d = ImageDraw.Draw(im)
+        f = font("impact.ttf", 250)
+        bb = d.textbbox((0, 0), txt, font=f)
+        tw = bb[2] - bb[0]
+        if tw > w - 60:
+            f = font("impact.ttf", int(250 * (w - 60) / tw))
+        centre(d, 18, txt, f, w, blanc)
+        a = im.split()[3]
+        n = mdt.fbm(1024, 140 + k, base=6, octaves=5).resize((w, h))
+        im.putalpha(ImageChops.multiply(a, mdt.contrast(n, 20, 130)))
+        save(im, "logo_conteneur_%d.png" % k)
+
+
+def bande_danger():
+    """Peinture jaune et noire en diagonale, raccordable (512² = 1 m × 1 m, 4 bandes par mètre), usée."""
+    w = 512
+    im = Image.new("RGB", (w, w), (226, 172, 22))
+    d = ImageDraw.Draw(im)
+    pas = 128
+    for i in range(-8, 9):
+        x = i * pas
+        d.polygon([(x, 0), (x + pas / 2, 0), (x + pas / 2 + w, w), (x + w, w)], fill=(20, 20, 20))
+    save(usure(im, 77, 0.9, 0.5).convert("RGB"), "bande_danger.png")
+
+
+def taches_sol():
+    """Taches d'huile, film plastique déchiré, sangle et carton écrasé : décalques de sol (alpha)."""
+    for k in range(3):
+        w = 512
+        rnd = random.Random(400 + k)
+        a = Image.new("L", (w, w), 0)
+        d = ImageDraw.Draw(a)
+        for _ in range(14):
+            x, y = rnd.gauss(w / 2, w / 9), rnd.gauss(w / 2, w / 9)
+            r = rnd.uniform(20, 90)
+            d.ellipse((x - r, y - r * rnd.uniform(0.5, 1), x + r, y + r), fill=rnd.randint(140, 230))
+        for _ in range(30):
+            x, y = rnd.gauss(w / 2, w / 4), rnd.gauss(w / 2, w / 4)
+            r = rnd.uniform(3, 12)
+            d.ellipse((x - r, y - r, x + r, y + r), fill=rnd.randint(90, 200))
+        a = a.filter(ImageFilter.GaussianBlur(9))
+        n = mdt.fbm(w, 410 + k, base=6, octaves=4)
+        a = ImageChops.multiply(a, mdt.contrast(n, 40, 200))
+        im = Image.new("RGBA", (w, w), (14, 11, 8, 0))
+        im.putalpha(a)
+        save(im, "tache_huile_%d.png" % (k + 1))
+    # film plastique : voile clair froissé
+    w = 512
+    f = mdt.froisse(w, 420, 50) if hasattr(mdt, "froisse") else mdt.fbm(w, 420)
+    a = mdt.contour_dechire(w, w, 421, 0.08, 0.06, 3) if hasattr(mdt, "contour_dechire") else Image.new("L", (w, w), 255)
+    im = Image.merge("RGBA", [f.point(lambda v: 150 + v // 3)] * 3 + [ImageChops.multiply(a, f.point(lambda v: 60 + v // 2))])
+    save(im, "film_sol.png")
+    # sangle orange tombée (bande de 1 m × 5 cm, ondulée)
+    w, h = 1024, 96
     im = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
-    blanc = (235, 235, 230, 255)
-    d.text((20, 10), "CDMU 482017", font=font("arialbd.ttf", 120), fill=blanc)
-    d.rectangle((850, 20, 960, 130), outline=blanc, width=8)
-    d.text((878, 18), "3", font=font("arialbd.ttf", 100), fill=blanc)
-    d.text((20, 150), "22G1", font=font("arialbd.ttf", 100), fill=blanc)
-    for k, l in enumerate(("MAX. GROSS  30.480 KG", "TARE          2.230 KG", "NET           28.250 KG", "CU. CAP.       33,2 CU.M")):
-        d.text((20, 290 + k * 52), l, font=font("arialbd.ttf", 42), fill=blanc)
-    a = im.split()[3]
-    n = mdt.fbm(1024, 88, base=8, octaves=5).crop((0, 0, w, h))
-    im.putalpha(ImageChops.multiply(a, mdt.contrast(n, 30, 150)))
-    save(im, "marquage_conteneur.png")
+    pts = [(x, h / 2 + 22 * math.sin(x / 90.0) + 8 * math.sin(x / 23.0)) for x in range(0, w, 8)]
+    d.line(pts, fill=(205, 95, 20, 255), width=26)
+    save(usure(im, 430, 0.8).convert("RGBA") if False else im, "sangle_sol.png")
 
 
 def ecran_vert():
@@ -326,7 +397,7 @@ TOUT = {
     "panneau_aduana": panneau_aduana, "panneau_prohibido_fumar": panneau_prohibido_fumar, "panneau_chaleco": panneau_chaleco,
     "panneau_velocidad": panneau_velocidad, "panneau_puerta": panneau_puerta,
     "sol_hachures": sol_hachures, "sol_ligne": sol_ligne, "sol_fleche": sol_fleche, "sol_texte": sol_texte,
-    "etiquettes": etiquettes, "plaque_uld": plaque_uld, "marquage_conteneur": marquage_conteneur, "ecran_vert": ecran_vert,
+    "etiquettes": etiquettes, "plaque_uld": plaque_uld, "marquage_conteneur": marquage_conteneur, "bande_danger": bande_danger, "taches_sol": taches_sol, "ecran_vert": ecran_vert,
 }
 
 if __name__ == "__main__":
